@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { CommercialService } from '../../../core/services/commercial.service';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { ExportService } from '../../../core/services/export.service';
+import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
 
 @Component({
   selector: 'wfm-shareholders',
@@ -36,6 +37,11 @@ export class ShareholdersComponent implements OnInit {
   readonly showBreakdownDetails = signal(true);
   readonly showDisburseConfirmModal = signal(false);
   readonly activeWallet = signal<any | null>(null);
+
+  readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
+  isMobileValid(val: string, required = false): boolean {
+    return isValidBdMobile(val, required);
+  }
 
   // Disbursement Form
   disburseNotes: string = '';
@@ -182,6 +188,10 @@ export class ShareholdersComponent implements OnInit {
     } else {
       if (!this.newForm.name || !this.newForm.name.trim()) {
         alert('Please enter partner/shareholder name');
+        return;
+      }
+      if (this.newForm.phone && this.newForm.phone.trim() && !isValidBdMobile(this.newForm.phone, false)) {
+        alert(MOBILE_ERROR_MESSAGE);
         return;
       }
     }

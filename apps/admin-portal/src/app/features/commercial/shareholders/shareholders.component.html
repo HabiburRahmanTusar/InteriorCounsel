@@ -753,9 +753,13 @@
               <input
                 type="tel"
                 [(ngModel)]="newForm.phone"
-                placeholder="01XXXXXXXXX"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                placeholder="017XXXXXXXX"
+                [class.border-rose-500]="newForm.phone && !isMobileValid(newForm.phone, false)"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
+              @if (newForm.phone && !isMobileValid(newForm.phone, false)) {
+                <small class="block text-[10.5px] text-rose-600 mt-1 font-medium">{{ mobileErrorMsg }}</small>
+              }
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Designation / Role</label>

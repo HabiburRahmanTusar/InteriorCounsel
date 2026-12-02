@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CommercialService } from '../../../core/services/commercial.service';
 import { ExportService } from '../../../core/services/export.service';
+import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
 
 @Component({
   selector: 'wfm-clients',
@@ -17,6 +18,11 @@ export class ClientsComponent implements OnInit {
   readonly clients = signal<any[]>([]);
   readonly loading = signal(false);
   readonly showModal = signal(false);
+  readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
+
+  isMobileValid(val: string, required = false): boolean {
+    return isValidBdMobile(val, required);
+  }
 
   newClient: any = {
     name: '',
@@ -60,10 +66,15 @@ export class ClientsComponent implements OnInit {
       return;
     }
 
+    if (!isValidBdMobile(this.newClient.phone, true)) {
+      alert(MOBILE_ERROR_MESSAGE);
+      return;
+    }
+
     const payload = {
       ...this.newClient,
       name: this.newClient.name.trim(),
-      phone: (this.newClient.phone || '').trim() || '01XXXXXXXXX',
+      phone: this.newClient.phone.trim(),
       companyName: this.newClient.company || this.newClient.companyName || '',
     };
 

@@ -381,9 +381,13 @@
               <input
                 type="tel"
                 [(ngModel)]="newVendor.phone"
-                placeholder="01XXXXXXXXX"
-                class="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                placeholder="017XXXXXXXX"
+                [class.border-rose-500]="newVendor.phone && !isMobileValid(newVendor.phone, true)"
+                class="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 font-medium font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
+              @if (newVendor.phone && !isMobileValid(newVendor.phone, true)) {
+                <small class="block text-[10.5px] text-rose-600 mt-1 font-medium">{{ mobileErrorMsg }}</small>
+              }
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">

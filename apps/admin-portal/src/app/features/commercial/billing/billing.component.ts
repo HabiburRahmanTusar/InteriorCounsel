@@ -5,6 +5,7 @@ import { CommercialService, Bill, BillItem } from '../../../core/services/commer
 import { AuthService } from '../../../core/services/auth.service';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { ExportService } from '../../../core/services/export.service';
+import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
 
 export function takaInWords(n: number): string {
   n = Math.round(Math.abs(n || 0));
@@ -92,9 +93,17 @@ export class BillingComponent implements OnInit {
 
   // --- Inline Combobox State for Salesperson, Customer & Products ---
   readonly showSpDropdown = signal(false);
+  readonly showAllSalespersons = signal(false);
+  readonly salespersonSearch = signal('');
   readonly showCustDropdown = signal(false);
+  readonly customerSearch = signal('');
   readonly custHint = signal<{ text: string; cls: string }>({ text: '', cls: '' });
   readonly activeProductRow = signal<number | null>(null);
+
+  readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
+  isMobileValid(val: string, required = false): boolean {
+    return isValidBdMobile(val, required);
+  }
 
   // Bill Form Configuration (Matching Menu_RBAC BILL_CFG)
   billConfig = {
@@ -185,7 +194,14 @@ export class BillingComponent implements OnInit {
 
     this.commercialService.getBills(params).subscribe({
       next: (res) => {
-        this.bills.set(res.data || []);
+        const list = res.data || [];
+        this.bills.set(list);
+        const billSpNames = list
+          .map((b: any) => b.salespersonName || b.salespersonId?.name || b.salesperson)
+          .filter(Boolean);
+        if (billSpNames.length > 0) {
+          this.salespersons.update((curr) => Array.from(new Set([...curr, ...billSpNames])));
+        }
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
@@ -221,19 +237,21 @@ export class BillingComponent implements OnInit {
 
   // --- Filtered Autocomplete Options ---
   readonly filteredSalespersons = computed(() => {
-    const q = (this.formBill.salesperson || '').trim().toLowerCase();
-    return this.salespersons().filter((sp) => !q || sp.toLowerCase().includes(q));
+    const q = this.salespersonSearch().trim().toLowerCase();
+    const list = this.salespersons();
+    if (this.showAllSalespersons() || !q) return list;
+    return list.filter((sp) => sp.toLowerCase().includes(q));
   });
 
   readonly canCreateNewSalesperson = computed(() => {
     if (!this.billConfig.allowNewSales) return false;
-    const q = (this.formBill.salesperson || '').trim();
+    const q = this.salespersonSearch().trim();
     if (!q) return false;
     return !this.salespersons().some((sp) => sp.toLowerCase() === q.toLowerCase());
   });
 
   readonly filteredClients = computed(() => {
-    const q = (this.formBill.customerName || '').trim().toLowerCase();
+    const q = this.customerSearch().trim().toLowerCase();
     return this.clients().filter(
       (c) =>
         !q ||
@@ -246,7 +264,7 @@ export class BillingComponent implements OnInit {
 
   readonly canCreateNewCustomer = computed(() => {
     if (!this.billConfig.allowNewCust) return false;
-    const q = (this.formBill.customerName || '').trim();
+    const q = this.customerSearch().trim();
     if (!q) return false;
     return !this.clients().some((c) => (c.name || '').toLowerCase() === q.toLowerCase());
   });
@@ -254,29 +272,56 @@ export class BillingComponent implements OnInit {
   // --- Inline Creation Handlers (Matching Menu_RBAC cbPick) ---
   selectSalesperson(name: string) {
     this.formBill.salesperson = name;
+    this.salespersonSearch.set(name);
+    this.showAllSalespersons.set(false);
     this.showSpDropdown.set(false);
   }
 
   createSalesperson(name: string) {
     const trimmed = name.trim();
     if (!trimmed) return;
-    if (!this.salespersons().includes(trimmed)) {
+    if (!this.salespersons().some((sp) => sp.toLowerCase() === trimmed.toLowerCase())) {
       this.salespersons.update((list) => [...list, trimmed]);
     }
     this.formBill.salesperson = trimmed;
+    this.salespersonSearch.set(trimmed);
+    this.showAllSalespersons.set(false);
     this.showSpDropdown.set(false);
     this.showToast(`Salesperson “${trimmed}” created`);
   }
 
+  toggleSalespersonDropdown() {
+    const next = !this.showSpDropdown();
+    this.showAllSalespersons.set(next);
+    this.showSpDropdown.set(next);
+  }
+
+  clearSalesperson() {
+    this.formBill.salesperson = '';
+    this.salespersonSearch.set('');
+    this.showAllSalespersons.set(true);
+    this.showSpDropdown.set(true);
+  }
+
+  onSalespersonFocus() {
+    this.salespersonSearch.set(this.formBill.salesperson || '');
+    this.showAllSalespersons.set(true);
+    this.showSpDropdown.set(true);
+  }
+
   onSalespersonInput() {
+    this.salespersonSearch.set(this.formBill.salesperson || '');
+    this.showAllSalespersons.set(false);
     this.showSpDropdown.set(true);
   }
 
   onSalespersonBlur() {
     setTimeout(() => {
       this.showSpDropdown.set(false);
+      this.showAllSalespersons.set(false);
       const val = (this.formBill.salesperson || '').trim();
-      if (val && !this.salespersons().includes(val)) {
+      this.salespersonSearch.set(val);
+      if (val && !this.salespersons().some((sp) => sp.toLowerCase() === val.toLowerCase())) {
         this.salespersons.update((list) => [...list, val]);
       }
     }, 200);
@@ -299,6 +344,7 @@ export class BillingComponent implements OnInit {
   selectCustomer(client: any) {
     this.formBill.customerId = client._id;
     this.formBill.customerName = client.name;
+    this.customerSearch.set(client.name || '');
     this.formBill.customerMobile = client.phone || this.formBill.customerMobile || '';
     this.formBill.address = client.address || client.siteAddress || client.billingAddress || this.formBill.address || '';
     this.custHint.set({
@@ -313,6 +359,7 @@ export class BillingComponent implements OnInit {
     if (!trimmed) return;
     this.formBill.customerId = '';
     this.formBill.customerName = trimmed;
+    this.customerSearch.set(trimmed);
     // CRITICAL: Preserve customerMobile and address already typed on the form!
     this.custHint.set({
       text: `New customer “${trimmed}” — mobile number & address are kept on this form`,
@@ -330,6 +377,7 @@ export class BillingComponent implements OnInit {
   }
 
   onCustomerInput() {
+    this.customerSearch.set(this.formBill.customerName || '');
     this.showCustDropdown.set(true);
     const q = (this.formBill.customerName || '').trim().toLowerCase();
     const hit = this.clients().find((c) => (c.name || '').trim().toLowerCase() === q);
@@ -359,6 +407,7 @@ export class BillingComponent implements OnInit {
     setTimeout(() => {
       this.showCustDropdown.set(false);
       const val = (this.formBill.customerName || '').trim();
+      this.customerSearch.set(val);
       if (!val) {
         this.formBill.customerId = '';
         this.custHint.set({ text: '', cls: '' });
@@ -378,7 +427,7 @@ export class BillingComponent implements OnInit {
         }
         this.custHint.set({
           text: `Existing customer — ${existing.name}`,
-          cls: 'text-blue-600',
+          cls: 'text-emerald-600',
         });
       } else {
         this.formBill.customerId = '';
@@ -565,6 +614,9 @@ export class BillingComponent implements OnInit {
       discountAmount: 0,
       paidAmount: 0,
     };
+    this.salespersonSearch.set(salespersonName);
+    this.customerSearch.set(defaultClient?.name || '');
+    this.showAllSalespersons.set(false);
 
     if (defaultClient) {
       this.custHint.set({
@@ -700,8 +752,18 @@ export class BillingComponent implements OnInit {
   }
 
   submitBill(postDirectly = false) {
+    if (!this.formBill.salesperson || !this.formBill.salesperson.trim()) {
+      alert('Please select or enter a Salesperson');
+      return;
+    }
     if (!this.formBill.customerName) {
       alert('Please enter or select a Customer');
+      return;
+    }
+    if (this.formBill.customerMobile && !isValidBdMobile(this.formBill.customerMobile, false)) {
+      alert(MOBILE_ERROR_MESSAGE);
+      const mobInput = document.getElementById('bf-mob') as HTMLInputElement;
+      if (mobInput) mobInput.focus();
       return;
     }
 
@@ -715,7 +777,8 @@ export class BillingComponent implements OnInit {
       customerId: this.formBill.customerId,
       customerName: this.formBill.customerName,
       customerMobile: this.formBill.customerMobile,
-      salesperson: this.formBill.salesperson,
+      salesperson: this.formBill.salesperson.trim(),
+      salespersonName: this.formBill.salesperson.trim(),
       projectName: this.formBill.projectName || `Project ${this.formBill.billNumber} — ${this.formBill.customerName}`,
       siteLocation: this.formBill.address,
       items: this.formBill.items.map((it: any) => ({
@@ -937,7 +1000,7 @@ export class BillingComponent implements OnInit {
       _id: b._id,
       date: b.date ? new Date(b.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
       billNumber: b.billNumber || '',
-      salesperson: b.salesperson || b.salespersonId?.name || '',
+      salesperson: b.salespersonName || b.salesperson || b.salespersonId?.name || '',
       customerId: b.customerId?._id || b.customerId || '',
       customerName: b.customerName || b.customerId?.name || '',
       customerMobile: b.customerMobile || b.customerId?.phone || client?.phone || '',
@@ -963,15 +1026,18 @@ export class BillingComponent implements OnInit {
       otherCharges: (Array.isArray(b.otherCharges) && b.otherCharges.length > 0)
         ? b.otherCharges.map((c: any) => ({ name: c.name || '', amount: Number(c.amount) || 0 }))
         : [
-            { name: 'Transport Charge', amount: Number(b.transportCharge) || 0 },
-            { name: 'Fitting & Labor', amount: Number(b.fittingCharge) || 0 },
-            ...(b.pattyBoxCharge ? [{ name: 'Patty / Box', amount: Number(b.pattyBoxCharge) }] : []),
-            ...(b.salesCommission ? [{ name: 'Sales Commission', amount: Number(b.salesCommission) }] : []),
-          ],
+          { name: 'Transport Charge', amount: Number(b.transportCharge) || 0 },
+          { name: 'Fitting & Labor', amount: Number(b.fittingCharge) || 0 },
+          ...(b.pattyBoxCharge ? [{ name: 'Patty / Box', amount: Number(b.pattyBoxCharge) }] : []),
+          ...(b.salesCommission ? [{ name: 'Sales Commission', amount: Number(b.salesCommission) }] : []),
+        ],
       discountAmount: b.discountAmount || 0,
       paidAmount: b.paidAmount || b.totalCashIn || 0,
     };
 
+    this.salespersonSearch.set(this.formBill.salesperson || '');
+    this.customerSearch.set(this.formBill.customerName || '');
+    this.showAllSalespersons.set(false);
     this.mode.set('new');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }

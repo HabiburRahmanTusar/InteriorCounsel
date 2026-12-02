@@ -10,6 +10,7 @@ import { ShiftService } from '../../core/services/shift.service';
 import { Shift } from '../../core/models/shift.model';
 import { AdminPolicyService, EmployeeType } from '../../core/services/admin-policy.service';
 import { ApprovalWorkflowService } from '../../core/services/approval-workflow.service';
+import { bdMobileValidator, MOBILE_ERROR_MESSAGE } from '../../core/utils/mobile-validation.util';
 
 @Component({
   selector: 'wfm-employee-form',
@@ -37,6 +38,7 @@ export class EmployeeFormComponent implements OnDestroy {
   readonly isEdit = signal(false);
   readonly employeeId = signal<string | null>(null);
   readonly roles = signal<string[]>([]);
+  readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
 
   capitalize(val: string): string {
     if (!val) return '';
@@ -47,7 +49,7 @@ export class EmployeeFormComponent implements OnDestroy {
     employeeId: [''],
     name: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
-    phone: [''],
+    phone: ['', [bdMobileValidator(false)]],
     designation: [''],
     salary: [0],
     role: ['employee'],

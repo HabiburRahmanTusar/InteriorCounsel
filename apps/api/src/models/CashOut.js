@@ -42,6 +42,8 @@ const cashOutSchema = new mongoose.Schema(
     shareholderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // For withdraw_profit
     pettyCashId: { type: mongoose.Schema.Types.ObjectId, ref: 'PettyCash' }, // For petty_cash float disbursement
     recipientName: { type: String, trim: true },
+    receivedByName: { type: String, trim: true },
+    receivedByPhone: { type: String, trim: true },
     paidBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     bankName: { type: String, trim: true },
     chequeNumber: { type: String, trim: true },

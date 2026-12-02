@@ -248,6 +248,8 @@ exports.listCashOut = async ({ search, type, vendorId, billId, employeeId, share
     query.$or = [
       { voucherNumber: { $regex: search, $options: 'i' } },
       { recipientName: { $regex: search, $options: 'i' } },
+      { receivedByName: { $regex: search, $options: 'i' } },
+      { receivedByPhone: { $regex: search, $options: 'i' } },
       { transactionRef: { $regex: search, $options: 'i' } },
       { notes: { $regex: search, $options: 'i' } },
     ];
@@ -288,6 +290,12 @@ exports.recordCashOut = async (data, userId) => {
   }
 
   const payload = { ...data };
+  if (payload.receivedByName !== undefined) {
+    payload.receivedByName = String(payload.receivedByName || '').trim();
+  }
+  if (payload.receivedByPhone !== undefined) {
+    payload.receivedByPhone = String(payload.receivedByPhone || '').trim();
+  }
 
   // If vendor bill is selected, resolve vendor and main bill
   if (payload.vendorBillId) {
@@ -309,7 +317,7 @@ exports.recordCashOut = async (data, userId) => {
         ? vBill.netAmount
         : Math.max(0, (vBill.totalAmount || 0) - (vBill.discountAmount || 0));
       const currentDue = Math.max(0, Number((net - (vBill.paidAmount || 0)).toFixed(2)));
-      if (Number(payload.amount) > currentDue && currentDue > 0) {
+      if (Number(payload.amount) > currentDue) {
         const err = new Error(
           `Disbursement (৳${payload.amount}) exceeds outstanding vendor due (৳${currentDue}).`
         );

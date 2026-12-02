@@ -92,6 +92,8 @@ export interface CashOutRecord {
   employeeId?: any;
   shareholderId?: any;
   recipientName?: string;
+  receivedByName?: string;
+  receivedByPhone?: string;
   paidBy?: any;
   notes?: string;
 }

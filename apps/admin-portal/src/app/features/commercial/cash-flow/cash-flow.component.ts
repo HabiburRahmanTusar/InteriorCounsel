@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -8,6 +8,7 @@ import { CommercialService, CashInRecord, CashOutRecord, Bill } from '../../../c
 import { EmployeeService } from '../../../core/services/employee.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ExportService } from '../../../core/services/export.service';
+import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
 
 @Component({
   selector: 'wfm-cash-flow',
@@ -41,9 +42,35 @@ export class CashFlowComponent implements OnInit {
   readonly shareholders = signal<any[]>([]);
   readonly employees = signal<any[]>([]);
 
-  // Bill Selection & Search Signals
+  // Bill Selection & Search Signals (Cash In)
   readonly matchingBills = signal<any[]>([]);
   readonly selectedBill = signal<any | null>(null);
+
+  // Cash Out Searchable Dropdowns (Master Bill & Ref-wise Vendor Bill)
+  outBillSearch = '';
+  readonly showOutBillDropdown = signal(false);
+  readonly selectedOutBill = signal<any | null>(null);
+
+  outVendorBillSearch = '';
+  readonly showOutVendorBillDropdown = signal(false);
+  readonly selectedOutVendorBill = signal<any | null>(null);
+
+  readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
+
+  isMobileValid(val: string, required = false): boolean {
+    return isValidBdMobile(val, required);
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    const target = event.target as HTMLElement;
+    if (!target.closest('.cb-out-bill')) {
+      this.showOutBillDropdown.set(false);
+    }
+    if (!target.closest('.cb-out-vbill')) {
+      this.showOutVendorBillDropdown.set(false);
+    }
+  }
 
   // Forms
   formIn: any = {
@@ -75,6 +102,8 @@ export class CashFlowComponent implements OnInit {
     billId: '',
     shareholderId: '',
     recipientName: '',
+    receivedByName: '',
+    receivedByPhone: '',
     transactionRef: '',
     notes: '',
   };
@@ -248,10 +277,152 @@ export class CashFlowComponent implements OnInit {
       billId: '',
       shareholderId: '',
       recipientName: '',
+      receivedByName: '',
+      receivedByPhone: '',
       transactionRef: '',
       notes: '',
     };
+    this.outBillSearch = '';
+    this.selectedOutBill.set(null);
+    this.showOutBillDropdown.set(false);
+    this.outVendorBillSearch = '';
+    this.selectedOutVendorBill.set(null);
+    this.showOutVendorBillDropdown.set(false);
     this.showOutModal.set(true);
+  }
+
+  // -------------------------------------------------------------
+  // Cash Out Searchable Master Bill & Ref-wise Vendor Bill Helpers
+  // -------------------------------------------------------------
+
+  get filteredOutBills(): any[] {
+    const q = (this.outBillSearch || '').trim().toLowerCase();
+    const list = this.bills();
+    if (!q) return list;
+    return list.filter((b) => {
+      const bNum = (b.billNumber || '').toLowerCase();
+      const pName = (b.projectName || '').toLowerCase();
+      const cName = this.getCustomerName(b).toLowerCase();
+      const cMob = (b.customerMobile || b.customerId?.phone || '').toLowerCase();
+      return bNum.includes(q) || pName.includes(q) || cName.includes(q) || cMob.includes(q);
+    });
+  }
+
+  onOutBillSearchFocus(): void {
+    this.showOutBillDropdown.set(true);
+  }
+
+  onOutBillSearchInput(): void {
+    this.showOutBillDropdown.set(true);
+    if (!this.outBillSearch.trim()) {
+      this.formOut.billId = '';
+      this.selectedOutBill.set(null);
+    }
+  }
+
+  selectOutBill(bill: any): void {
+    this.selectedOutBill.set(bill);
+    this.formOut.billId = bill._id;
+    this.outBillSearch = `${bill.billNumber} — ${bill.projectName || this.getCustomerName(bill)}`;
+    this.showOutBillDropdown.set(false);
+  }
+
+  clearOutBill(): void {
+    this.selectedOutBill.set(null);
+    this.formOut.billId = '';
+    this.outBillSearch = '';
+    this.showOutBillDropdown.set(false);
+  }
+
+  getVendorBillDue(vb: any): number {
+    if (!vb) return 0;
+    if (vb.vendorDue !== undefined && vb.vendorDue !== null) {
+      return Number(vb.vendorDue) || 0;
+    }
+    const net =
+      vb.netAmount !== undefined && vb.netAmount !== null
+        ? Number(vb.netAmount)
+        : Math.max(0, (Number(vb.totalAmount) || 0) - (Number(vb.discountAmount) || 0));
+    return Math.max(0, Number((net - (Number(vb.paidAmount) || 0)).toFixed(2)));
+  }
+
+  getVendorBillNet(vb: any): number {
+    if (!vb) return 0;
+    return vb.netAmount !== undefined && vb.netAmount !== null
+      ? Number(vb.netAmount)
+      : Math.max(0, (Number(vb.totalAmount) || 0) - (Number(vb.discountAmount) || 0));
+  }
+
+  get filteredOutVendorBills(): any[] {
+    const q = (this.outVendorBillSearch || '').trim().toLowerCase();
+    const list = this.vendorBills();
+    if (!q) return list;
+    return list.filter((vb) => {
+      const ref = (vb.billRef || '').toLowerCase();
+      const bNum = (vb.billNumber || '').toLowerCase();
+      const vName = (vb.vendorId?.name || vb.vendorName || '').toLowerCase();
+      const mainBill = (vb.mainBillId?.billNumber || '').toLowerCase();
+      return ref.includes(q) || bNum.includes(q) || vName.includes(q) || mainBill.includes(q);
+    });
+  }
+
+  onOutVendorBillSearchFocus(): void {
+    this.showOutVendorBillDropdown.set(true);
+  }
+
+  onOutVendorBillSearchInput(): void {
+    this.showOutVendorBillDropdown.set(true);
+    if (!this.outVendorBillSearch.trim()) {
+      this.formOut.vendorBillId = '';
+      this.selectedOutVendorBill.set(null);
+    }
+  }
+
+  get isDisbursementExceedingDue(): boolean {
+    if (this.formOut.type !== 'purchase') return false;
+    const svb = this.selectedOutVendorBill();
+    if (!svb) return false;
+    return Number(this.formOut.amount || 0) > this.getVendorBillDue(svb);
+  }
+
+  selectOutVendorBill(vb: any): void {
+    this.selectedOutVendorBill.set(vb);
+    this.formOut.vendorBillId = vb._id;
+    this.formOut.vendorId = vb.vendorId?._id || vb.vendorId || '';
+    this.outVendorBillSearch = vb.billRef ? `Ref: ${vb.billRef} (${vb.billNumber})` : vb.billNumber;
+    this.showOutVendorBillDropdown.set(false);
+
+    if (vb.mainBillId && !this.formOut.billId) {
+      const mId = vb.mainBillId?._id || vb.mainBillId;
+      const foundBill = this.bills().find((b) => b._id === mId);
+      if (foundBill) {
+        this.selectOutBill(foundBill);
+      }
+    }
+
+    const due = this.getVendorBillDue(vb);
+    if (due > 0) {
+      this.formOut.amount = due;
+    }
+
+    if (vb._id && (!Array.isArray(vb.items) || vb.items.length === 0)) {
+      this.commercialService.getVendorBill(vb._id).subscribe({
+        next: (res: any) => {
+          const full = res?.data?.bill || res?.bill || res?.data || res;
+          if (full && this.selectedOutVendorBill()?._id === vb._id) {
+            this.selectedOutVendorBill.set(full);
+          }
+        },
+        error: () => {},
+      });
+    }
+  }
+
+  clearOutVendorBill(): void {
+    this.selectedOutVendorBill.set(null);
+    this.formOut.vendorBillId = '';
+    this.outVendorBillSearch = '';
+    this.showOutVendorBillDropdown.set(false);
   }
 
   submitCashIn() {
@@ -267,6 +438,11 @@ export class CashFlowComponent implements OnInit {
 
     if (!this.formIn.receivedByName) {
       this.toastr.warning('Please specify who received this payment', 'Warning');
+      return;
+    }
+
+    if (this.formIn.paymentMethod === 'mfs' && !isValidBdMobile(this.formIn.mobileNumber, true)) {
+      this.toastr.warning(MOBILE_ERROR_MESSAGE, 'Invalid Mobile Number');
       return;
     }
 
@@ -313,7 +489,42 @@ export class CashFlowComponent implements OnInit {
       return;
     }
 
-    this.commercialService.recordCashOut(this.formOut).subscribe({
+    if (this.formOut.type === 'purchase' && this.selectedOutVendorBill()) {
+      const due = this.getVendorBillDue(this.selectedOutVendorBill());
+      if (due <= 0) {
+        this.toastr.warning('This vendor bill is already fully paid (Due: ৳0.00).', 'No Due Remaining');
+        return;
+      }
+      if (Number(this.formOut.amount) > due) {
+        this.toastr.warning(
+          `Disbursement amount (৳${Number(this.formOut.amount).toLocaleString()}) cannot exceed the due amount (৳${due.toLocaleString()}).`,
+          'Exceeds Due Amount'
+        );
+        return;
+      }
+    }
+
+    if (!this.isOfficeExpenseModal()) {
+      if (!this.formOut.receivedByName || !this.formOut.receivedByName.trim()) {
+        this.toastr.warning('Please enter Received By person name', 'Warning');
+        return;
+      }
+    }
+
+    if (this.formOut.receivedByPhone && this.formOut.receivedByPhone.trim()) {
+      if (!isValidBdMobile(this.formOut.receivedByPhone, false)) {
+        this.toastr.warning(MOBILE_ERROR_MESSAGE, 'Invalid Contact Number');
+        return;
+      }
+    }
+
+    const payload = {
+      ...this.formOut,
+      receivedByName: (this.formOut.receivedByName || '').trim(),
+      receivedByPhone: (this.formOut.receivedByPhone || '').trim(),
+    };
+
+    this.commercialService.recordCashOut(payload).subscribe({
       next: () => {
         this.toastr.success('Cash Out recorded successfully', 'Success');
         this.showOutModal.set(false);
@@ -386,18 +597,19 @@ export class CashFlowComponent implements OnInit {
     const rows = list.map((c: any) => [
       c.date ? new Date(c.date).toISOString().slice(0, 10) : '—',
       c.expenseCategory || c.type || 'Operational',
-      c.vendorId?.name || c.vendorName || c.recipient || '—',
+      c.vendorId?.name || c.vendorName || c.recipientName || '—',
+      c.receivedByName ? `${c.receivedByName}${c.receivedByPhone ? ' (' + c.receivedByPhone + ')' : ''}` : '—',
       c.amount || 0,
       (c.paymentMethod || 'cash').toUpperCase(),
       c.bankName || c.mfsProvider || '—',
       c.transactionRef || c.voucherNumber || '—',
-      c.note || '—',
+      c.notes || c.note || '—',
     ]);
     this.exportService.exportToExcel({
       filename: 'InteriorCounsel_CashOut_Payments',
       title: 'Expenses & Vendor Disbursements Ledger',
       subtitle: 'Total Payments: ' + rows.length,
-      headers: ['Payment Date', 'Expense Category', 'Vendor / Recipient', 'Amount (BDT)', 'Mode', 'Bank / Gateway', 'Voucher / Ref', 'Remarks'],
+      headers: ['Payment Date', 'Expense Category', 'Vendor / Recipient', 'Received By', 'Amount (BDT)', 'Mode', 'Bank / Gateway', 'Voucher / Ref', 'Remarks'],
       rows,
     });
     this.toastr.success('Cash-out records exported to Excel');
@@ -412,7 +624,8 @@ export class CashFlowComponent implements OnInit {
     const rows = list.map((c: any) => [
       c.date ? new Date(c.date).toISOString().slice(0, 10) : '—',
       c.expenseCategory || c.type || 'Expense',
-      c.vendorId?.name || c.vendorName || c.recipient || '—',
+      c.vendorId?.name || c.vendorName || c.recipientName || '—',
+      c.receivedByName ? `${c.receivedByName}${c.receivedByPhone ? ' / ' + c.receivedByPhone : ''}` : '—',
       (c.amount || 0).toLocaleString(),
       (c.paymentMethod || 'cash').toUpperCase(),
       c.transactionRef || c.voucherNumber || '—',
@@ -421,7 +634,7 @@ export class CashFlowComponent implements OnInit {
       filename: 'InteriorCounsel_CashOut_Payments',
       title: 'Expenses & Vendor Disbursements Ledger',
       subtitle: 'Total Disbursements: ' + rows.length,
-      headers: ['Date', 'Category', 'Vendor / Payee', 'Amount (Tk)', 'Method', 'Ref #'],
+      headers: ['Date', 'Category', 'Vendor / Payee', 'Received By', 'Amount (Tk)', 'Method', 'Ref #'],
       rows,
       orientation: 'landscape',
     });

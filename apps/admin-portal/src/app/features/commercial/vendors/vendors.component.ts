@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { CommercialService } from '../../../core/services/commercial.service';
 import { ExportService } from '../../../core/services/export.service';
+import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
 
 @Component({
   selector: 'wfm-vendors',
@@ -30,6 +31,11 @@ export class VendorsComponent implements OnInit {
   readonly selectedVendorDetails = signal<any | null>(null);
   readonly loadingDetails = signal(false);
   readonly activeVendor = signal<any | null>(null);
+  readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
+
+  isMobileValid(val: string, required = false): boolean {
+    return isValidBdMobile(val, required);
+  }
 
   // Vendor Mode: user can register new vendor OR select existing vendor
   vendorMode: 'new' | 'existing' = 'new';
@@ -249,8 +255,8 @@ export class VendorsComponent implements OnInit {
       this.toastr.warning('Please enter Vendor / Supplier Name', 'Warning');
       return;
     }
-    if (!this.newVendor.phone || !this.newVendor.phone.trim()) {
-      this.toastr.warning('Please enter Contact Phone Number', 'Warning');
+    if (!isValidBdMobile(this.newVendor.phone, true)) {
+      this.toastr.warning(MOBILE_ERROR_MESSAGE, 'Invalid Contact Number');
       return;
     }
 

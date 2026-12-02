@@ -28,6 +28,7 @@ const billSchema = new mongoose.Schema(
     customerMobile: { type: String, trim: true },
     customerAddress: { type: String, trim: true },
     salespersonId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    salespersonName: { type: String, trim: true },
     projectName: { type: String, required: true, trim: true },
     siteLocation: { type: String, trim: true },
     items: [billItemSchema],
