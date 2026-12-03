@@ -33,6 +33,16 @@ export class CashFlowComponent implements OnInit {
   readonly showInModal = signal(false);
   readonly showOutModal = signal(false);
   readonly isOfficeExpenseModal = signal(false);
+  readonly submittingIn = signal(false);
+  readonly submittingOut = signal(false);
+  readonly editingOutId = signal<string | null>(null);
+  private editingOutOriginalAmount = 0;
+  private editingOutOriginalVendorBillId = '';
+
+  // Row Details Modal
+  readonly detailModalType = signal<'in' | 'out' | null>(null);
+  readonly selectedDetailItem = signal<any | null>(null);
+  readonly detailVendorBill = signal<any | null>(null);
 
   // Data helpers
   readonly clients = signal<any[]>([]);
@@ -94,6 +104,7 @@ export class CashFlowComponent implements OnInit {
   };
 
   formOut: any = {
+    date: new Date().toISOString().slice(0, 10),
     type: 'purchase',
     amount: 0,
     paymentMethod: 'cash',
@@ -268,11 +279,16 @@ export class CashFlowComponent implements OnInit {
 
   openOutModal(defaultType: string = 'purchase', isOffice: boolean = false) {
     this.isOfficeExpenseModal.set(isOffice || defaultType === 'operating_expense');
+    this.editingOutId.set(null);
+    this.editingOutOriginalAmount = 0;
+    this.editingOutOriginalVendorBillId = '';
+    this.submittingOut.set(false);
     this.formOut = {
+      date: new Date().toISOString().slice(0, 10),
       type: defaultType,
       amount: 0,
       paymentMethod: 'cash',
-      vendorId: this.vendors()[0]?._id || '',
+      vendorId: '',
       vendorBillId: '',
       billId: '',
       shareholderId: '',
@@ -289,6 +305,147 @@ export class CashFlowComponent implements OnInit {
     this.selectedOutVendorBill.set(null);
     this.showOutVendorBillDropdown.set(false);
     this.showOutModal.set(true);
+  }
+
+  openEditOutModal(item: any) {
+    if (!item?._id) return;
+    this.closeDetailModal();
+
+    const salesOutTypes = new Set(['purchase', 'transport', 'sales_return', 'commission', 'fitting_charge', 'petty_box', 'withdraw_profit']);
+    const isOffice = !salesOutTypes.has(item.type);
+    this.isOfficeExpenseModal.set(isOffice);
+
+    const vBillId = item.vendorBillId?._id || item.vendorBillId || '';
+    const bId = item.billId?._id || item.billId || '';
+    const vId = item.vendorId?._id || item.vendorId || '';
+
+    this.editingOutId.set(item._id);
+    this.editingOutOriginalAmount = Number(item.amount) || 0;
+    this.editingOutOriginalVendorBillId = vBillId;
+    this.submittingOut.set(false);
+
+    this.formOut = {
+      date: item.date ? new Date(item.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+      type: item.type || 'purchase',
+      amount: Number(item.amount) || 0,
+      paymentMethod: item.paymentMethod || 'cash',
+      vendorId: vId,
+      vendorBillId: vBillId,
+      billId: bId,
+      shareholderId: item.shareholderId?._id || item.shareholderId || '',
+      recipientName: item.recipientName || '',
+      receivedByName: item.receivedByName || '',
+      receivedByPhone: item.receivedByPhone || '',
+      transactionRef: item.transactionRef || '',
+      notes: item.notes || '',
+    };
+
+    // Hydrate Master Bill preview without altering amount
+    if (bId) {
+      const foundBill = this.bills().find((b) => b._id === bId) || (typeof item.billId === 'object' ? item.billId : null);
+      if (foundBill) {
+        this.selectedOutBill.set(foundBill);
+        this.outBillSearch = `${foundBill.billNumber || ''} — ${foundBill.projectName || this.getCustomerName(foundBill)}`;
+      }
+    } else {
+      this.selectedOutBill.set(null);
+      this.outBillSearch = '';
+    }
+    this.showOutBillDropdown.set(false);
+
+    // Hydrate Vendor Bill preview without overwriting formOut.amount
+    if (vBillId) {
+      const foundVb =
+        this.vendorBills().find((vb) => vb._id === vBillId) ||
+        (typeof item.vendorBillId === 'object' ? item.vendorBillId : null);
+      if (foundVb) {
+        this.selectedOutVendorBill.set(foundVb);
+        this.outVendorBillSearch = foundVb.billRef
+          ? `Ref: ${foundVb.billRef} (${foundVb.billNumber || ''})`
+          : foundVb.billNumber || '';
+      }
+      if (!foundVb || !Array.isArray(foundVb.items) || foundVb.items.length === 0) {
+        this.commercialService.getVendorBill(vBillId).subscribe({
+          next: (res: any) => {
+            const full = res?.data?.bill || res?.bill || res?.data || res;
+            if (full && this.selectedOutVendorBill()?._id === vBillId) {
+              this.selectedOutVendorBill.set(full);
+            }
+          },
+          error: () => {},
+        });
+      }
+    } else {
+      this.selectedOutVendorBill.set(null);
+      this.outVendorBillSearch = '';
+    }
+    this.showOutVendorBillDropdown.set(false);
+    this.showOutModal.set(true);
+  }
+
+  openCashInDetail(item: any) {
+    if (!item) return;
+    this.detailModalType.set('in');
+    this.selectedDetailItem.set(item);
+    this.detailVendorBill.set(null);
+  }
+
+  openCashOutDetail(item: any) {
+    if (!item) return;
+    this.detailModalType.set('out');
+    this.selectedDetailItem.set(item);
+    const vBillId = item.vendorBillId?._id || item.vendorBillId || '';
+    if (vBillId) {
+      const foundVb =
+        this.vendorBills().find((vb) => vb._id === vBillId) ||
+        (typeof item.vendorBillId === 'object' ? item.vendorBillId : null);
+      this.detailVendorBill.set(foundVb || null);
+      if (!foundVb || !Array.isArray(foundVb.items) || foundVb.items.length === 0) {
+        this.commercialService.getVendorBill(vBillId).subscribe({
+          next: (res: any) => {
+            const full = res?.data?.bill || res?.bill || res?.data || res;
+            if (full && this.selectedDetailItem()?._id === item._id) {
+              this.detailVendorBill.set(full);
+            }
+          },
+          error: () => {},
+        });
+      }
+    } else {
+      this.detailVendorBill.set(null);
+    }
+  }
+
+  closeDetailModal() {
+    this.detailModalType.set(null);
+    this.selectedDetailItem.set(null);
+    this.detailVendorBill.set(null);
+  }
+
+  formatExpenseType(type: string): string {
+    const map: Record<string, string> = {
+      purchase: 'Supplier Payment',
+      transport: 'Transport Charge',
+      sales_return: 'Sales Return',
+      commission: 'Sales Commission',
+      fitting_charge: 'Fitting Charge',
+      petty_box: 'HPL Carrying / Petty Box',
+      withdraw_profit: 'Shareholder Profit Withdrawal',
+      operating_expense: 'Office & Admin Expense',
+      showroom_rent: 'Office / Showroom Rent',
+      salary: 'Staff Salary',
+      electricity_bill: 'Electricity Bill',
+      wasa_bill: 'WASA & Water Bill',
+      mobile_bill: 'Mobile & Internet Bill',
+      conveyance: 'Conveyance & Travel',
+      entertainment: 'Guest Entertainment',
+      showroom_expense: 'Showroom Supplies',
+      vat: 'VAT & Taxes',
+      petty_cash: 'Petty Cash Top-up',
+      others: 'Other Expenses',
+    };
+    if (map[type]) return map[type];
+    return String(type || 'Expense').replace(/_/g, ' ');
   }
 
   // -------------------------------------------------------------
@@ -378,11 +535,20 @@ export class CashFlowComponent implements OnInit {
     }
   }
 
+  getMaxAllowedVendorBillDue(vb: any): number {
+    if (!vb) return 0;
+    const baseDue = this.getVendorBillDue(vb);
+    if (this.editingOutId() && vb._id === this.editingOutOriginalVendorBillId) {
+      return Math.min(this.getVendorBillNet(vb), Number((baseDue + this.editingOutOriginalAmount).toFixed(2)));
+    }
+    return baseDue;
+  }
+
   get isDisbursementExceedingDue(): boolean {
     if (this.formOut.type !== 'purchase') return false;
     const svb = this.selectedOutVendorBill();
     if (!svb) return false;
-    return Number(this.formOut.amount || 0) > this.getVendorBillDue(svb);
+    return Number(this.formOut.amount || 0) > this.getMaxAllowedVendorBillDue(svb);
   }
 
   selectOutVendorBill(vb: any): void {
@@ -426,6 +592,8 @@ export class CashFlowComponent implements OnInit {
   }
 
   submitCashIn() {
+    if (this.submittingIn()) return;
+
     if (!this.formIn.date) {
       this.toastr.warning('Please select a payment receipt date', 'Warning');
       return;
@@ -470,13 +638,16 @@ export class CashFlowComponent implements OnInit {
       notes: extraNotes.trim(),
     };
 
+    this.submittingIn.set(true);
     this.commercialService.recordCashIn(payload).subscribe({
       next: () => {
+        this.submittingIn.set(false);
         this.toastr.success('Cash In (Receipt) recorded successfully', 'Success');
         this.showInModal.set(false);
         this.loadData();
       },
       error: (err) => {
+        this.submittingIn.set(false);
         console.error(err);
         this.toastr.error(err?.error?.message || 'Failed to record cash in', 'Error');
       },
@@ -484,13 +655,15 @@ export class CashFlowComponent implements OnInit {
   }
 
   submitCashOut() {
-    if (!this.formOut.amount || this.formOut.amount <= 0) {
+    if (this.submittingOut()) return;
+
+    if (!this.formOut.amount || Number(this.formOut.amount) <= 0) {
       this.toastr.warning('Enter a valid disbursement amount', 'Warning');
       return;
     }
 
     if (this.formOut.type === 'purchase' && this.selectedOutVendorBill()) {
-      const due = this.getVendorBillDue(this.selectedOutVendorBill());
+      const due = this.getMaxAllowedVendorBillDue(this.selectedOutVendorBill());
       if (due <= 0) {
         this.toastr.warning('This vendor bill is already fully paid (Due: ৳0.00).', 'No Due Remaining');
         return;
@@ -524,15 +697,54 @@ export class CashFlowComponent implements OnInit {
       receivedByPhone: (this.formOut.receivedByPhone || '').trim(),
     };
 
-    this.commercialService.recordCashOut(payload).subscribe({
+    const editingId = this.editingOutId();
+    this.submittingOut.set(true);
+    const request$ = editingId
+      ? this.commercialService.updateCashOut(editingId, payload)
+      : this.commercialService.recordCashOut(payload);
+
+    request$.subscribe({
       next: () => {
-        this.toastr.success('Cash Out recorded successfully', 'Success');
+        this.submittingOut.set(false);
+        this.toastr.success(
+          editingId ? 'Cash Out updated successfully' : 'Cash Out recorded successfully',
+          'Success'
+        );
         this.showOutModal.set(false);
+        this.editingOutId.set(null);
+        this.loadData();
+      },
+      error: (err) => {
+        this.submittingOut.set(false);
+        console.error(err);
+        this.toastr.error(
+          err?.error?.message || (editingId ? 'Failed to update disbursement' : 'Disbursement failed'),
+          'Error'
+        );
+      },
+    });
+  }
+
+  deleteCashOutItem(item: any) {
+    if (!item?._id) return;
+    if (
+      !confirm(
+        `Delete disbursement voucher ${item.voucherNumber} (৳${Number(item.amount || 0).toLocaleString()})? Linked bill balances will be recalculated.`
+      )
+    ) {
+      return;
+    }
+    this.commercialService.deleteCashOut(item._id).subscribe({
+      next: () => {
+        if (this.selectedDetailItem()?._id === item._id) {
+          this.closeDetailModal();
+        }
+        this.toastr.success(`Voucher ${item.voucherNumber} deleted successfully`, 'Deleted');
         this.loadData();
       },
       error: (err) => {
         console.error(err);
-        this.toastr.error(err?.error?.message || 'Disbursement failed', 'Error');
+        this.toastr.error(err?.error?.message || 'Failed to delete Cash Out record', 'Error');
       },
     });
   }

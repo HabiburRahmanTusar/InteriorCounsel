@@ -8,6 +8,37 @@ const SalaryRecord = require('../models/SalaryRecord');
 const PettyCash = require('../models/PettyCash');
 const shareholderService = require('./shareholder.service');
 
+const inFlightCashOutKeys = new Set();
+const inFlightCashInKeys = new Set();
+
+async function generateNextReceiptNumber() {
+  const year = new Date().getFullYear();
+  const prefix = `REC-${year}-`;
+  const last = await CashIn.findOne({ receiptNumber: { $regex: `^${prefix}` } })
+    .sort({ receiptNumber: -1 })
+    .select('receiptNumber');
+  let nextSeq = 1;
+  if (last?.receiptNumber) {
+    const num = parseInt(last.receiptNumber.replace(prefix, ''), 10);
+    if (!Number.isNaN(num)) nextSeq = num + 1;
+  }
+  return `${prefix}${String(nextSeq).padStart(5, '0')}`;
+}
+
+async function generateNextVoucherNumber() {
+  const year = new Date().getFullYear();
+  const prefix = `EXP-${year}-`;
+  const last = await CashOut.findOne({ voucherNumber: { $regex: `^${prefix}` } })
+    .sort({ voucherNumber: -1 })
+    .select('voucherNumber');
+  let nextSeq = 1;
+  if (last?.voucherNumber) {
+    const num = parseInt(last.voucherNumber.replace(prefix, ''), 10);
+    if (!Number.isNaN(num)) nextSeq = num + 1;
+  }
+  return `${prefix}${String(nextSeq).padStart(5, '0')}`;
+}
+
 // Helper to update Bill after Cash In
 async function syncBillAfterCashIn(billId) {
   if (!billId) return;
@@ -137,71 +168,117 @@ exports.listCashIn = async ({ search, customerId, billId, paymentMethod, type, p
 };
 
 exports.recordCashIn = async (data, userId) => {
-  if (!data.receiptNumber) {
-    const count = await CashIn.countDocuments();
-    const year = new Date().getFullYear();
-    data.receiptNumber = `REC-${year}-${String(count + 1).padStart(5, '0')}`;
+  const amt = Number(data.amount) || 0;
+  if (amt <= 0) {
+    const err = new Error('Payment receipt amount must be greater than zero.');
+    err.statusCode = 400;
+    throw err;
   }
 
-  // Odoo Validation: Cash In cannot exceed total bill amount
-  if (data.billId) {
-    const bill = await Bill.findById(data.billId);
-    if (bill && data.amount > (bill.customerDue || 0)) {
-      const err = new Error(
-        `Payment amount (৳${data.amount}) cannot exceed current customer due (৳${bill.customerDue})`
-      );
-      err.statusCode = 400;
+  const lockKey = [
+    data.type || 'customer_payment',
+    data.billId || '',
+    data.customerId || '',
+    amt.toFixed(2),
+    String(data.receivedByName || data.receivedBy || '').trim().toLowerCase(),
+  ].join('|');
+
+  if (inFlightCashInKeys.has(lockKey)) {
+    const err = new Error('This cash receipt is already being processed. Please wait.');
+    err.statusCode = 409;
+    throw err;
+  }
+  inFlightCashInKeys.add(lockKey);
+
+  try {
+    const recentCutoff = new Date(Date.now() - 15000);
+    const dupQuery = {
+      type: data.type || 'customer_payment',
+      amount: amt,
+      paymentMethod: data.paymentMethod || 'cash',
+      createdAt: { $gte: recentCutoff },
+    };
+    if (data.billId) dupQuery.billId = data.billId;
+    if (data.customerId) dupQuery.customerId = data.customerId;
+    const recentDup = await CashIn.findOne(dupQuery);
+    if (recentDup) {
+      const err = new Error(`Duplicate receipt detected (${recentDup.receiptNumber}). Please wait a moment before recording the same amount again.`);
+      err.statusCode = 409;
       throw err;
     }
-  }
 
-  const mongoose = require('mongoose');
-  const validReceivedBy = data.receivedBy && mongoose.Types.ObjectId.isValid(data.receivedBy) 
-    ? data.receivedBy 
-    : (userId && mongoose.Types.ObjectId.isValid(userId) ? userId : undefined);
-
-  const record = new CashIn({
-    ...data,
-    receivedBy: validReceivedBy,
-    receivedByName: data.receivedByName || data.receivedBy || 'System Admin',
-  });
-
-  const saved = await record.save();
-
-  // 1. If linked to customer project bill
-  if (saved.billId) {
-    await syncBillAfterCashIn(saved.billId);
-  } else if (saved.customerId) {
-    const payments = await CashIn.find({ customerId: saved.customerId });
-    const totalPaid = payments.reduce((acc, p) => acc + (p.amount || 0), 0);
-    const customer = await Customer.findById(saved.customerId);
-    if (customer) {
-      await Customer.findByIdAndUpdate(saved.customerId, {
-        totalPaid: Number(totalPaid.toFixed(2)),
-        dueBalance: Number(((customer.totalBilled || 0) - totalPaid).toFixed(2)),
-      });
+    if (!data.receiptNumber) {
+      data.receiptNumber = await generateNextReceiptNumber();
     }
-  }
 
-  // 2. Petty cash return flow (Odoo patty_return)
-  if (saved.type === 'patty_return' && saved.pettyCashId) {
-    const pettyCash = await PettyCash.findById(saved.pettyCashId);
-    if (pettyCash) {
-      pettyCash.balance = Number(((pettyCash.balance || 0) - saved.amount).toFixed(2));
-      pettyCash.entries.push({
-        date: saved.date,
-        type: 'expense',
-        category: 'cash_in_return',
-        amount: saved.amount,
-        description: `Petty cash returned to bank/cash via ${saved.receiptNumber}`,
-        voucherRef: saved.receiptNumber,
-        loggedBy: saved.receivedBy,
-      });
-      await pettyCash.save();
+    // Odoo Validation: Cash In cannot exceed total bill amount
+    if (data.billId) {
+      const bill = await Bill.findById(data.billId);
+      if (bill) {
+        const existingPayments = await CashIn.find({ billId: data.billId });
+        const paidSoFar = existingPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
+        const currentDue = Math.max(0, Number(((bill.totalAmount || 0) - paidSoFar).toFixed(2)));
+        if (amt > currentDue) {
+          const err = new Error(
+            `Payment amount (৳${amt}) cannot exceed current customer due (৳${currentDue})`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+      }
     }
-  }
 
-  return saved;
+    const mongoose = require('mongoose');
+    const validReceivedBy = data.receivedBy && mongoose.Types.ObjectId.isValid(data.receivedBy)
+      ? data.receivedBy
+      : (userId && mongoose.Types.ObjectId.isValid(userId) ? userId : undefined);
+
+    const record = new CashIn({
+      ...data,
+      amount: amt,
+      receivedBy: validReceivedBy,
+      receivedByName: data.receivedByName || data.receivedBy || 'System Admin',
+    });
+
+    const saved = await record.save();
+
+    // 1. If linked to customer project bill
+    if (saved.billId) {
+      await syncBillAfterCashIn(saved.billId);
+    } else if (saved.customerId) {
+      const payments = await CashIn.find({ customerId: saved.customerId });
+      const totalPaid = payments.reduce((acc, p) => acc + (p.amount || 0), 0);
+      const customer = await Customer.findById(saved.customerId);
+      if (customer) {
+        await Customer.findByIdAndUpdate(saved.customerId, {
+          totalPaid: Number(totalPaid.toFixed(2)),
+          dueBalance: Number(((customer.totalBilled || 0) - totalPaid).toFixed(2)),
+        });
+      }
+    }
+
+    // 2. Petty cash return flow (Odoo patty_return)
+    if (saved.type === 'patty_return' && saved.pettyCashId) {
+      const pettyCash = await PettyCash.findById(saved.pettyCashId);
+      if (pettyCash) {
+        pettyCash.balance = Number(((pettyCash.balance || 0) - saved.amount).toFixed(2));
+        pettyCash.entries.push({
+          date: saved.date,
+          type: 'expense',
+          category: 'cash_in_return',
+          amount: saved.amount,
+          description: `Petty cash returned to bank/cash via ${saved.receiptNumber}`,
+          voucherRef: saved.receiptNumber,
+          loggedBy: saved.receivedBy,
+        });
+        await pettyCash.save();
+      }
+    }
+
+    return saved;
+  } finally {
+    inFlightCashInKeys.delete(lockKey);
+  }
 };
 
 exports.deleteCashIn = async (id) => {
@@ -283,105 +360,279 @@ exports.listCashOut = async ({ search, type, vendorId, billId, employeeId, share
 };
 
 exports.recordCashOut = async (data, userId) => {
-  if (!data.voucherNumber) {
-    const count = await CashOut.countDocuments();
-    const year = new Date().getFullYear();
-    data.voucherNumber = `EXP-${year}-${String(count + 1).padStart(5, '0')}`;
+  const amt = Number(data.amount) || 0;
+  if (amt <= 0) {
+    const err = new Error('Disbursement amount must be greater than zero.');
+    err.statusCode = 400;
+    throw err;
   }
 
-  const payload = { ...data };
-  if (payload.receivedByName !== undefined) {
-    payload.receivedByName = String(payload.receivedByName || '').trim();
-  }
-  if (payload.receivedByPhone !== undefined) {
-    payload.receivedByPhone = String(payload.receivedByPhone || '').trim();
-  }
+  const receivedByName = String(data.receivedByName || '').trim();
+  const lockKey = [
+    data.type || 'purchase',
+    data.vendorBillId || '',
+    data.billId || '',
+    amt.toFixed(2),
+    receivedByName.toLowerCase(),
+  ].join('|');
 
-  // If vendor bill is selected, resolve vendor and main bill
-  if (payload.vendorBillId) {
-    const vBill = await VendorBill.findById(payload.vendorBillId);
-    if (vBill) {
+  if (inFlightCashOutKeys.has(lockKey)) {
+    const err = new Error('This disbursement is already being processed. Please wait.');
+    err.statusCode = 409;
+    throw err;
+  }
+  inFlightCashOutKeys.add(lockKey);
+
+  try {
+    const recentCutoff = new Date(Date.now() - 15000);
+    const dupQuery = {
+      type: data.type || 'purchase',
+      amount: amt,
+      paymentMethod: data.paymentMethod || 'cash',
+      receivedByName,
+      createdAt: { $gte: recentCutoff },
+    };
+    if (data.vendorBillId) dupQuery.vendorBillId = data.vendorBillId;
+    if (data.billId) dupQuery.billId = data.billId;
+
+    const recentDup = await CashOut.findOne(dupQuery);
+    if (recentDup) {
+      const err = new Error(
+        `Duplicate disbursement detected (${recentDup.voucherNumber}). This payment was already recorded.`
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+
+    const payload = { ...data, amount: amt };
+    if (payload.receivedByName !== undefined) {
+      payload.receivedByName = receivedByName;
+    }
+    if (payload.receivedByPhone !== undefined) {
+      payload.receivedByPhone = String(payload.receivedByPhone || '').trim();
+    }
+
+    // If vendor bill is selected, resolve vendor/main bill and compute live due from CashOut rows
+    let vendorBillNet = null;
+    if (payload.vendorBillId) {
+      const vBill = await VendorBill.findById(payload.vendorBillId);
+      if (!vBill) {
+        const err = new Error('Selected vendor bill was not found.');
+        err.statusCode = 404;
+        throw err;
+      }
       if (!payload.vendorId && vBill.vendorId) {
         payload.vendorId = vBill.vendorId._id || vBill.vendorId;
       }
       if (!payload.billId && vBill.mainBillId) {
         payload.billId = vBill.mainBillId._id || vBill.mainBillId;
       }
-      // If vendor bill didn't have mainBillId but user linked one, link it!
       if (payload.billId && !vBill.mainBillId) {
         vBill.mainBillId = payload.billId;
         await vBill.save();
       }
-      // Due validation: cannot pay more than remaining vendor due
-      const net = (vBill.netAmount !== undefined && vBill.netAmount !== null)
-        ? vBill.netAmount
-        : Math.max(0, (vBill.totalAmount || 0) - (vBill.discountAmount || 0));
-      const currentDue = Math.max(0, Number((net - (vBill.paidAmount || 0)).toFixed(2)));
-      if (Number(payload.amount) > currentDue) {
+
+      vendorBillNet = (vBill.netAmount !== undefined && vBill.netAmount !== null)
+        ? Number(vBill.netAmount)
+        : Math.max(0, (Number(vBill.totalAmount) || 0) - (Number(vBill.discountAmount) || 0));
+      const existingPayments = await CashOut.find({ vendorBillId: payload.vendorBillId });
+      const livePaid = existingPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
+      const currentDue = Math.max(0, Number((vendorBillNet - livePaid).toFixed(2)));
+      if (currentDue <= 0) {
+        const err = new Error('This vendor bill is already fully paid (Due: ৳0.00).');
+        err.statusCode = 400;
+        throw err;
+      }
+      if (amt > currentDue) {
         const err = new Error(
-          `Disbursement (৳${payload.amount}) exceeds outstanding vendor due (৳${currentDue}).`
+          `Disbursement (৳${amt}) exceeds outstanding vendor due (৳${currentDue}).`
         );
         err.statusCode = 400;
         throw err;
       }
     }
-  }
 
-  if (!payload.billId) delete payload.billId;
-  if (!payload.vendorBillId) delete payload.vendorBillId;
-  if (!payload.vendorId) delete payload.vendorId;
-  if (!payload.employeeId) delete payload.employeeId;
-  if (!payload.shareholderId) delete payload.shareholderId;
+    if (!payload.billId) delete payload.billId;
+    if (!payload.vendorBillId) delete payload.vendorBillId;
+    if (!payload.vendorId) delete payload.vendorId;
+    if (!payload.employeeId) delete payload.employeeId;
+    if (!payload.shareholderId) delete payload.shareholderId;
 
-  const record = new CashOut({
-    ...payload,
-    paidBy: userId || data.paidBy,
-  });
+    if (!payload.voucherNumber) {
+      payload.voucherNumber = await generateNextVoucherNumber();
+    }
 
-  const saved = await record.save();
-
-  if (saved.billId) {
-    await syncBillAfterCashOut(saved.billId);
-  }
-
-  // 1. If vendor purchase bill payment
-  if (saved.vendorBillId) {
-    await syncVendorBillAfterCashOut(saved.vendorBillId);
-  }
-
-  // 2. If salary payout: automatically link to SalaryRecord and mark as Paid
-  if (saved.type === 'salary' && saved.salaryRecordId) {
-    await SalaryRecord.findByIdAndUpdate(saved.salaryRecordId, {
-      status: 'Paid',
-      paidAt: saved.date,
-      paymentMethod: saved.paymentMethod,
+    const record = new CashOut({
+      ...payload,
+      paidBy: userId || data.paidBy,
     });
+
+    const saved = await record.save();
+
+    // Post-save atomic overpayment guard for concurrent requests
+    if (saved.vendorBillId && vendorBillNet !== null) {
+      const allPayments = await CashOut.find({ vendorBillId: saved.vendorBillId });
+      const totalPaidAfterSave = allPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
+      if (totalPaidAfterSave > vendorBillNet + 0.001) {
+        await saved.deleteOne();
+        await syncVendorBillAfterCashOut(saved.vendorBillId);
+        const err = new Error('Concurrent disbursement exceeded vendor bill due amount. Duplicate payment was rejected.');
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+
+    if (saved.billId) {
+      await syncBillAfterCashOut(saved.billId);
+    }
+
+    // 1. If vendor purchase bill payment
+    if (saved.vendorBillId) {
+      await syncVendorBillAfterCashOut(saved.vendorBillId);
+    }
+
+    // 2. If salary payout: automatically link to SalaryRecord and mark as Paid
+    if (saved.type === 'salary' && saved.salaryRecordId) {
+      await SalaryRecord.findByIdAndUpdate(saved.salaryRecordId, {
+        status: 'Paid',
+        paidAt: saved.date,
+        paymentMethod: saved.paymentMethod,
+      });
+    }
+
+    // 3. If petty cash disbursement (Odoo type == 'petty_cash')
+    if (saved.type === 'petty_cash' && saved.pettyCashId) {
+      const pettyCash = await PettyCash.findById(saved.pettyCashId);
+      if (pettyCash) {
+        pettyCash.balance = Number(((pettyCash.balance || 0) + saved.amount).toFixed(2));
+        pettyCash.entries.push({
+          date: saved.date,
+          type: 'top_up',
+          category: 'petty_cash_float',
+          amount: saved.amount,
+          description: `Petty cash float added via ${saved.voucherNumber}`,
+          voucherRef: saved.voucherNumber,
+          loggedBy: saved.paidBy,
+        });
+        await pettyCash.save();
+      }
+    }
+
+    // 4. If profit withdrawal by owner (Odoo type == 'withdraw_profit')
+    if (saved.type === 'withdraw_profit') {
+      await shareholderService.processOwnerWithdrawal(saved);
+    }
+
+    return saved;
+  } finally {
+    inFlightCashOutKeys.delete(lockKey);
+  }
+};
+
+exports.updateCashOut = async (id, data) => {
+  const existing = await CashOut.findById(id);
+  if (!existing) {
+    const error = new Error('Cash Out record not found');
+    error.statusCode = 404;
+    throw error;
   }
 
-  // 3. If petty cash disbursement (Odoo type == 'petty_cash')
-  if (saved.type === 'petty_cash' && saved.pettyCashId) {
-    const pettyCash = await PettyCash.findById(saved.pettyCashId);
-    if (pettyCash) {
-      pettyCash.balance = Number(((pettyCash.balance || 0) + saved.amount).toFixed(2));
-      pettyCash.entries.push({
-        date: saved.date,
-        type: 'top_up',
-        category: 'petty_cash_float',
-        amount: saved.amount,
-        description: `Petty cash float added via ${saved.voucherNumber}`,
-        voucherRef: saved.voucherNumber,
-        loggedBy: saved.paidBy,
-      });
-      await pettyCash.save();
+  const amt = data.amount !== undefined ? Number(data.amount) : Number(existing.amount);
+  if (!amt || amt <= 0) {
+    const err = new Error('Disbursement amount must be greater than zero.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const prevVendorBillId = existing.vendorBillId ? String(existing.vendorBillId) : null;
+  const prevBillId = existing.billId ? String(existing.billId) : null;
+
+  let nextVendorBillId = data.vendorBillId !== undefined ? (data.vendorBillId || null) : prevVendorBillId;
+  let nextVendorId = data.vendorId !== undefined ? (data.vendorId || null) : (existing.vendorId ? String(existing.vendorId) : null);
+  let nextBillId = data.billId !== undefined ? (data.billId || null) : prevBillId;
+
+  if (nextVendorBillId) {
+    const vBill = await VendorBill.findById(nextVendorBillId);
+    if (!vBill) {
+      const err = new Error('Selected vendor bill was not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (!nextVendorId && vBill.vendorId) {
+      nextVendorId = String(vBill.vendorId._id || vBill.vendorId);
+    }
+    if (!nextBillId && vBill.mainBillId) {
+      nextBillId = String(vBill.mainBillId._id || vBill.mainBillId);
+    }
+
+    const net = (vBill.netAmount !== undefined && vBill.netAmount !== null)
+      ? Number(vBill.netAmount)
+      : Math.max(0, (Number(vBill.totalAmount) || 0) - (Number(vBill.discountAmount) || 0));
+    const otherPayments = await CashOut.find({ vendorBillId: nextVendorBillId, _id: { $ne: id } });
+    const otherPaid = otherPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
+    const maxAllowed = Math.max(0, Number((net - otherPaid).toFixed(2)));
+    if (amt > maxAllowed) {
+      const err = new Error(
+        `Updated disbursement (৳${amt}) exceeds remaining vendor due (৳${maxAllowed}).`
+      );
+      err.statusCode = 400;
+      throw err;
     }
   }
 
-  // 4. If profit withdrawal by owner (Odoo type == 'withdraw_profit')
-  if (saved.type === 'withdraw_profit') {
-    await shareholderService.processOwnerWithdrawal(saved);
+  const updateFields = {
+    type: data.type !== undefined ? data.type : existing.type,
+    date: data.date ? new Date(data.date) : existing.date,
+    amount: amt,
+    paymentMethod: data.paymentMethod !== undefined ? data.paymentMethod : existing.paymentMethod,
+    vendorId: nextVendorId || undefined,
+    vendorBillId: nextVendorBillId || undefined,
+    billId: nextBillId || undefined,
+    recipientName: data.recipientName !== undefined ? String(data.recipientName || '').trim() : existing.recipientName,
+    receivedByName: data.receivedByName !== undefined ? String(data.receivedByName || '').trim() : existing.receivedByName,
+    receivedByPhone: data.receivedByPhone !== undefined ? String(data.receivedByPhone || '').trim() : existing.receivedByPhone,
+    transactionRef: data.transactionRef !== undefined ? String(data.transactionRef || '').trim() : existing.transactionRef,
+    notes: data.notes !== undefined ? String(data.notes || '').trim() : existing.notes,
+  };
+
+  const unsetFields = {};
+  if (!nextVendorId) {
+    delete updateFields.vendorId;
+    unsetFields.vendorId = 1;
+  }
+  if (!nextVendorBillId) {
+    delete updateFields.vendorBillId;
+    unsetFields.vendorBillId = 1;
+  }
+  if (!nextBillId) {
+    delete updateFields.billId;
+    unsetFields.billId = 1;
   }
 
-  return saved;
+  const updateOps = Object.keys(unsetFields).length > 0
+    ? { $set: updateFields, $unset: unsetFields }
+    : { $set: updateFields };
+
+  const updated = await CashOut.findByIdAndUpdate(id, updateOps, { new: true, runValidators: true })
+    .populate('vendorId', 'name category phone')
+    .populate('vendorBillId', 'billNumber totalAmount billRef')
+    .populate('billId', 'billNumber projectName')
+    .populate('employeeId', 'name employeeId designation')
+    .populate('shareholderId', 'name employeeId')
+    .populate('pettyCashId', 'name balance')
+    .populate('paidBy', 'name');
+
+  const vendorBillsToSync = new Set([prevVendorBillId, nextVendorBillId].filter(Boolean));
+  for (const vbId of vendorBillsToSync) {
+    await syncVendorBillAfterCashOut(vbId);
+  }
+
+  const billsToSync = new Set([prevBillId, nextBillId].filter(Boolean));
+  for (const bId of billsToSync) {
+    await syncBillAfterCashOut(bId);
+  }
+
+  return updated;
 };
 
 exports.deleteCashOut = async (id) => {

@@ -48,6 +48,15 @@ exports.recordCashOut = async (req, res, next) => {
   }
 };
 
+exports.updateCashOut = async (req, res, next) => {
+  try {
+    const record = await cashFlowService.updateCashOut(req.params.id, req.body);
+    return apiResponse.ok(res, record, 'Cash Out updated successfully');
+  } catch (err) {
+    return next(err);
+  }
+};
+
 exports.deleteCashOut = async (req, res, next) => {
   try {
     const result = await cashFlowService.deleteCashOut(req.params.id);

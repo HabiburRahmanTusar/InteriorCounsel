@@ -210,6 +210,14 @@ export class CommercialService {
     return this.http.post<any>(`${this.baseUrl}/cash-flow/out`, data);
   }
 
+  updateCashOut(id: string, data: any): Observable<any> {
+    return this.http.put<any>(`${this.baseUrl}/cash-flow/out/${id}`, data);
+  }
+
+  deleteCashOut(id: string): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/cash-flow/out/${id}`);
+  }
+
   // ---------------- Shareholder Wallets & Profit ----------------
   getShareholders(): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/shareholders`);

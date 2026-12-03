@@ -15,6 +15,7 @@ router.delete('/in/:id', rbac('admin'), ctrl.deleteCashIn);
 // Cash Out (Disbursements, expenses, salary payouts, vendor payments)
 router.get('/out', rbac('admin', 'hr', 'manager'), ctrl.listCashOut);
 router.post('/out', rbac('admin', 'hr', 'manager'), ctrl.recordCashOut);
+router.put('/out/:id', rbac('admin', 'hr', 'manager'), ctrl.updateCashOut);
 router.delete('/out/:id', rbac('admin'), ctrl.deleteCashOut);
 
 module.exports = router;

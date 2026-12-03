@@ -203,134 +203,6 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="relative cb-vb-vendor">
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Supplier / Vendor *</label>
-            <div class="relative flex items-center">
-              <input
-                type="text"
-                autocomplete="off"
-                [(ngModel)]="vendorSearch"
-                (focus)="onVendorFocus()"
-                (input)="onVendorInput()"
-                placeholder="Select or type new supplier..."
-                class="w-full pl-3.5 pr-14 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium bg-white"
-              />
-              <div class="absolute inset-y-0 right-0 flex items-center gap-0.5 pr-1.5">
-                @if (vendorSearch || formBill.vendorId) {
-                  <button
-                    type="button"
-                    (click)="clearVendorSelection()"
-                    class="p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
-                    title="Clear supplier"
-                  >
-                    ✕
-                  </button>
-                }
-                <button
-                  type="button"
-                  (click)="toggleVendorDropdown()"
-                  class="p-1 text-slate-400 hover:text-slate-700 transition cursor-pointer"
-                  title="Show suppliers list"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            @if (formBill.vendorId) {
-              <small class="block text-[11px] text-emerald-600 font-medium mt-1">✓ Existing supplier selected</small>
-            } @else if (isCreatingNewVendorInline()) {
-              <small class="block text-[11px] text-amber-600 font-semibold mt-1">＋ New supplier "{{ vendorSearch }}" — enter phone below to save</small>
-            }
-
-            @if (showVendorDropdown()) {
-              <div class="absolute z-40 left-0 right-0 top-[calc(100%+2px)] mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs">
-                @for (v of filteredVendors; track v._id) {
-                  <button
-                    type="button"
-                    (click)="selectVendor(v)"
-                    class="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 transition flex items-center justify-between cursor-pointer"
-                  >
-                    <div>
-                      <div class="font-semibold text-slate-900">{{ v.name }}</div>
-                      <div class="text-[11px] text-slate-500">{{ v.phone || 'No phone' }} {{ v.vendorCode ? '• ' + v.vendorCode : '' }}</div>
-                    </div>
-                    @if (formBill.vendorId === v._id) {
-                      <span class="text-amber-600 font-bold">✓</span>
-                    }
-                  </button>
-                }
-                @if (canCreateNewInlineVendor) {
-                  <button
-                    type="button"
-                    (click)="startCreateInlineVendor()"
-                    class="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 text-amber-700 font-bold transition flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <span>＋</span> Create new supplier "{{ vendorSearch }}" on this form
-                  </button>
-                }
-                @if (filteredVendors.length === 0 && !canCreateNewInlineVendor) {
-                  <div class="px-3.5 py-2.5 text-slate-400 italic">No matching suppliers found</div>
-                }
-              </div>
-            }
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Vendor Invoice # (Ref)</label>
-            <input
-              type="text"
-              [(ngModel)]="formBill.billRef"
-              placeholder="e.g. INV-SUPPLIER-8842"
-              class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
-            />
-          </div>
-
-          <!-- Inline New Supplier Fields (shown when creating supplier inline) -->
-          @if (isCreatingNewVendorInline() && !formBill.vendorId) {
-            <div class="sm:col-span-2 bg-amber-50/70 p-4 rounded-2xl border border-amber-200 space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-amber-900 uppercase tracking-wider">
-                  New Supplier Details — "{{ vendorSearch }}" (Will be created &amp; saved with this bill)
-                </span>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Contact Phone <span class="text-rose-500">*</span></label>
-                  <input
-                    type="tel"
-                    [(ngModel)]="inlineVendor.phone"
-                    placeholder="017XXXXXXXX"
-                    [class.border-rose-500]="inlineVendor.phone && !isMobileValid(inlineVendor.phone, true)"
-                    class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                  @if (inlineVendor.phone && !isMobileValid(inlineVendor.phone, true)) {
-                    <small class="block text-[10.5px] text-rose-600 mt-1 font-medium">{{ mobileErrorMsg }}</small>
-                  }
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Address / Shop Location</label>
-                  <input
-                    type="text"
-                    [(ngModel)]="inlineVendor.address"
-                    placeholder="e.g. Mohakhali, Dhaka"
-                    class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Email (Optional)</label>
-                  <input
-                    type="email"
-                    [(ngModel)]="inlineVendor.email"
-                    placeholder="vendor@example.com"
-                    class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-              </div>
-            </div>
-          }
-
           <div class="sm:col-span-2 bg-amber-50/50 p-4 rounded-2xl border border-amber-200/70">
             <div class="flex items-center justify-between mb-1">
               <label class="block text-xs font-bold text-slate-900 uppercase tracking-wider">
@@ -473,6 +345,134 @@
               </div>
             }
           </div>
+
+          <div class="relative cb-vb-vendor">
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Supplier / Vendor *</label>
+            <div class="relative flex items-center">
+              <input
+                type="text"
+                autocomplete="off"
+                [(ngModel)]="vendorSearch"
+                (focus)="onVendorFocus()"
+                (input)="onVendorInput()"
+                placeholder="Select or type new supplier..."
+                class="w-full pl-3.5 pr-14 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium bg-white"
+              />
+              <div class="absolute inset-y-0 right-0 flex items-center gap-0.5 pr-1.5">
+                @if (vendorSearch || formBill.vendorId) {
+                  <button
+                    type="button"
+                    (click)="clearVendorSelection()"
+                    class="p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                    title="Clear supplier"
+                  >
+                    ✕
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="toggleVendorDropdown()"
+                  class="p-1 text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                  title="Show suppliers list"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            @if (formBill.vendorId) {
+              <small class="block text-[11px] text-emerald-600 font-medium mt-1">✓ Existing supplier selected</small>
+            } @else if (isCreatingNewVendorInline()) {
+              <small class="block text-[11px] text-amber-600 font-semibold mt-1">＋ New supplier "{{ vendorSearch }}" — enter phone below to save</small>
+            }
+
+            @if (showVendorDropdown()) {
+              <div class="absolute z-40 left-0 right-0 top-[calc(100%+2px)] mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs">
+                @for (v of filteredVendors; track v._id) {
+                  <button
+                    type="button"
+                    (click)="selectVendor(v)"
+                    class="w-full text-left px-3.5 py-2 hover:bg-amber-50/70 transition flex items-center justify-between cursor-pointer"
+                  >
+                    <div>
+                      <div class="font-semibold text-slate-900">{{ v.name }}</div>
+                      <div class="text-[11px] text-slate-500">{{ v.phone || 'No phone' }} {{ v.vendorCode ? '• ' + v.vendorCode : '' }}</div>
+                    </div>
+                    @if (formBill.vendorId === v._id) {
+                      <span class="text-amber-600 font-bold">✓</span>
+                    }
+                  </button>
+                }
+                @if (canCreateNewInlineVendor) {
+                  <button
+                    type="button"
+                    (click)="startCreateInlineVendor()"
+                    class="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 text-amber-700 font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>＋</span> Create new supplier "{{ vendorSearch }}" on this form
+                  </button>
+                }
+                @if (filteredVendors.length === 0 && !canCreateNewInlineVendor) {
+                  <div class="px-3.5 py-2.5 text-slate-400 italic">No matching suppliers found</div>
+                }
+              </div>
+            }
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Vendor Invoice # (Ref)</label>
+            <input
+              type="text"
+              [(ngModel)]="formBill.billRef"
+              placeholder="e.g. INV-SUPPLIER-8842"
+              class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+
+          <!-- Inline New Supplier Fields (shown when creating supplier inline) -->
+          @if (isCreatingNewVendorInline() && !formBill.vendorId) {
+            <div class="sm:col-span-2 bg-amber-50/70 p-4 rounded-2xl border border-amber-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-amber-900 uppercase tracking-wider">
+                  New Supplier Details — "{{ vendorSearch }}" (Will be created &amp; saved with this bill)
+                </span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Contact Phone <span class="text-rose-500">*</span></label>
+                  <input
+                    type="tel"
+                    [(ngModel)]="inlineVendor.phone"
+                    placeholder="017XXXXXXXX"
+                    [class.border-rose-500]="inlineVendor.phone && !isMobileValid(inlineVendor.phone, true)"
+                    class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                  @if (inlineVendor.phone && !isMobileValid(inlineVendor.phone, true)) {
+                    <small class="block text-[10.5px] text-rose-600 mt-1 font-medium">{{ mobileErrorMsg }}</small>
+                  }
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Address / Shop Location</label>
+                  <input
+                    type="text"
+                    [(ngModel)]="inlineVendor.address"
+                    placeholder="e.g. Mohakhali, Dhaka"
+                    class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Email (Optional)</label>
+                  <input
+                    type="email"
+                    [(ngModel)]="inlineVendor.email"
+                    placeholder="vendor@example.com"
+                    class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+            </div>
+          }
         </div>
 
         <!-- Line Items -->
