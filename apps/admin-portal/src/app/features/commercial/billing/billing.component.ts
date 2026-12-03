@@ -1310,6 +1310,31 @@ export class BillingComponent implements OnInit {
     return [];
   }
 
+  private readonly profitCashOutTypes = new Set([
+    'transport',
+    'sales_return',
+    'commission',
+    'fitting_charge',
+  ]);
+
+  getInvoiceCashOutExpensesForProfit(invoice: any): number {
+    if (!invoice) return 0;
+    const directExpenses = invoice.directExpenses || [];
+    if (Array.isArray(directExpenses) && directExpenses.length > 0) {
+      const sum = directExpenses
+        .filter((exp: any) => this.profitCashOutTypes.has(exp.type))
+        .reduce((acc: number, exp: any) => acc + (Number(exp.amount) || 0), 0);
+      return Number(sum.toFixed(2));
+    }
+    if (typeof invoice.expenseCashOut === 'number') {
+      return Number(invoice.expenseCashOut.toFixed(2));
+    }
+    if (invoice.profitability && typeof invoice.profitability.expenseCashOut === 'number') {
+      return Number(Number(invoice.profitability.expenseCashOut).toFixed(2));
+    }
+    return 0;
+  }
+
   getInvoiceTotalCashOut(invoice: any): number {
     if (!invoice) return 0;
 
@@ -1324,6 +1349,10 @@ export class BillingComponent implements OnInit {
       return Number(sum.toFixed(2));
     }
 
+    if (typeof invoice.totalCashOut === 'number' && invoice.totalCashOut > 0) {
+      return Number(invoice.totalCashOut.toFixed(2));
+    }
+
     if (invoice.profitability && typeof invoice.profitability.directExpenseCost === 'number' && invoice.profitability.directExpenseCost > 0) {
       return Number(Number(invoice.profitability.directExpenseCost).toFixed(2));
     }
@@ -1336,9 +1365,9 @@ export class BillingComponent implements OnInit {
     if (!invoice) return 0;
     const grandTotal = this.getInvoiceGrandTotal(invoice);
     const purchase = this.getInvoiceTotalPurchase(invoice);
-    const cashOut = this.getInvoiceTotalCashOut(invoice);
+    const cashOutExpenses = this.getInvoiceCashOutExpensesForProfit(invoice);
     if (grandTotal > 0) {
-      return Number((grandTotal - purchase - cashOut).toFixed(2));
+      return Number((grandTotal - purchase - cashOutExpenses).toFixed(2));
     }
     return 0;
   }

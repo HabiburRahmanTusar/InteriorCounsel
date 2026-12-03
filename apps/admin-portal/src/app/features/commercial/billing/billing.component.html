@@ -1527,7 +1527,9 @@
           <div class="bg-white p-3.5 rounded-xl border border-slate-200">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Profit from this
               Bill</span>
-            <span class="text-base font-black text-emerald-600">{{ getInvoiceProfit(activeInvoice()) | number:'1.2-2'
+            <span class="text-base font-black"
+              [class.text-emerald-600]="getInvoiceProfit(activeInvoice()) >= 0"
+              [class.text-rose-600]="getInvoiceProfit(activeInvoice()) < 0">{{ getInvoiceProfit(activeInvoice()) | number:'1.2-2'
               }}</span>
           </div>
         </div>

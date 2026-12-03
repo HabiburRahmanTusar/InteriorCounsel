@@ -5,6 +5,13 @@ const VendorBill = require('../models/VendorBill');
 const CashIn = require('../models/CashIn');
 const CashOut = require('../models/CashOut');
 
+const PROFIT_CASHOUT_EXPENSE_TYPES = new Set([
+  'transport',
+  'sales_return',
+  'commission',
+  'fitting_charge',
+]);
+
 function calculateBillTotals(data) {
   let subtotal = 0;
   const items = (data.items || []).map((item) => {
@@ -96,7 +103,11 @@ async function recalculateBillProfit(billId) {
   const bill = await Bill.findById(billId);
   if (!bill) return;
 
-  const vendorBills = await VendorBill.find({ mainBillId: billId, status: { $ne: 'Cancelled' } });
+  const [vendorBills, cashOuts] = await Promise.all([
+    VendorBill.find({ mainBillId: billId, status: { $ne: 'Cancelled' } }),
+    CashOut.find({ billId }),
+  ]);
+
   const vendorTotalPurchase = vendorBills.reduce((acc, vb) => {
     const net = (vb.netAmount !== undefined && vb.netAmount !== null)
       ? Number(vb.netAmount)
@@ -104,8 +115,12 @@ async function recalculateBillProfit(billId) {
     return acc + (isNaN(net) ? 0 : net);
   }, 0);
 
-  // Direct Real-Time Bill Profitability: Total Sale - (Direct Costs + Vendor Total Purchase)
-  const billProfit = Number(((bill.totalAmount || 0) - ((bill.directCosts || 0) + vendorTotalPurchase)).toFixed(2));
+  const expenseCashOut = cashOuts
+    .filter((c) => PROFIT_CASHOUT_EXPENSE_TYPES.has(c.type))
+    .reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
+
+  // Bill Profit = Bill Total - Net Purchase (after discount) - CashOut expenses (transport, sales_return, commission, fitting_charge)
+  const billProfit = Number(((bill.totalAmount || 0) - vendorTotalPurchase - expenseCashOut).toFixed(2));
 
   await Bill.findByIdAndUpdate(billId, {
     vendorTotalPurchase: Number(vendorTotalPurchase.toFixed(2)),
@@ -156,18 +171,29 @@ exports.listBills = async ({ search, customerId, salespersonId, paymentState, st
   const enrichedBills = await Promise.all(
     bills.map(async (b) => {
       const bObj = b.toObject ? b.toObject() : { ...b };
-      const vBills = await VendorBill.find({ mainBillId: b._id, status: { $ne: 'Cancelled' } });
-      if (vBills && vBills.length > 0) {
-        const netPurchase = vBills.reduce((acc, vb) => {
-          const net = (vb.netAmount !== undefined && vb.netAmount !== null)
-            ? Number(vb.netAmount)
-            : Math.max(0, (Number(vb.totalAmount) || 0) - (Number(vb.discountAmount) || 0));
-          return acc + (isNaN(net) ? 0 : net);
-        }, 0);
-        bObj.vendorTotalPurchase = Number(netPurchase.toFixed(2));
-        bObj.totalPurchase = bObj.vendorTotalPurchase;
-        bObj.billProfit = Number(((bObj.totalAmount || 0) - ((bObj.directCosts || 0) + bObj.vendorTotalPurchase)).toFixed(2));
-      }
+      const [vBills, cashOuts] = await Promise.all([
+        VendorBill.find({ mainBillId: b._id, status: { $ne: 'Cancelled' } }),
+        CashOut.find({ billId: b._id }),
+      ]);
+      const netPurchase = (vBills || []).reduce((acc, vb) => {
+        const net = (vb.netAmount !== undefined && vb.netAmount !== null)
+          ? Number(vb.netAmount)
+          : Math.max(0, (Number(vb.totalAmount) || 0) - (Number(vb.discountAmount) || 0));
+        return acc + (isNaN(net) ? 0 : net);
+      }, 0);
+      const vendorDue = (vBills || []).reduce((acc, vb) => acc + (Number(vb.vendorDue) || 0), 0);
+      const totalCashOut = (cashOuts || []).reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
+      const expenseCashOut = (cashOuts || [])
+        .filter((c) => PROFIT_CASHOUT_EXPENSE_TYPES.has(c.type))
+        .reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
+
+      bObj.vendorTotalPurchase = Number(netPurchase.toFixed(2));
+      bObj.totalPurchase = bObj.vendorTotalPurchase;
+      bObj.vendorTotalDue = Number(vendorDue.toFixed(2));
+      bObj.totalCashOut = Number(totalCashOut.toFixed(2));
+      bObj.expenseCashOut = Number(expenseCashOut.toFixed(2));
+      bObj.directExpenses = cashOuts;
+      bObj.billProfit = Number(((bObj.totalAmount || 0) - bObj.vendorTotalPurchase - bObj.expenseCashOut).toFixed(2));
       return bObj;
     })
   );
@@ -200,15 +226,20 @@ exports.getBillById = async (id) => {
     CashOut.find({ billId: id }).populate('paidBy', 'name').sort({ date: -1 }),
   ]);
 
-  const materialCost = vendorBills.reduce((acc, vb) => {
-    const net = (vb.netAmount !== undefined && vb.netAmount !== null)
-      ? Number(vb.netAmount)
-      : Math.max(0, (Number(vb.totalAmount) || 0) - (Number(vb.discountAmount) || 0));
-    return acc + (isNaN(net) ? 0 : net);
-  }, 0);
+  const materialCost = vendorBills
+    .filter((vb) => vb.status !== 'Cancelled')
+    .reduce((acc, vb) => {
+      const net = (vb.netAmount !== undefined && vb.netAmount !== null)
+        ? Number(vb.netAmount)
+        : Math.max(0, (Number(vb.totalAmount) || 0) - (Number(vb.discountAmount) || 0));
+      return acc + (isNaN(net) ? 0 : net);
+    }, 0);
 
-  const directExpenseCost = directExpenses.reduce((acc, exp) => acc + (exp.amount || 0), 0);
-  const totalProjectCost = Number((materialCost + (bill.directCosts || 0) + directExpenseCost).toFixed(2));
+  const totalCashOut = directExpenses.reduce((acc, exp) => acc + (Number(exp.amount) || 0), 0);
+  const expenseCashOut = directExpenses
+    .filter((exp) => PROFIT_CASHOUT_EXPENSE_TYPES.has(exp.type))
+    .reduce((acc, exp) => acc + (Number(exp.amount) || 0), 0);
+  const totalProjectCost = Number((materialCost + expenseCashOut).toFixed(2));
   const projectGrossProfit = Number(((bill.totalAmount || 0) - totalProjectCost).toFixed(2));
   const profitMarginPercent = bill.totalAmount > 0
     ? Number(((projectGrossProfit / bill.totalAmount) * 100).toFixed(1))
@@ -217,7 +248,9 @@ exports.getBillById = async (id) => {
   const billObj = bill.toObject ? bill.toObject() : { ...bill };
   billObj.vendorTotalPurchase = Number(materialCost.toFixed(2));
   billObj.totalPurchase = Number(materialCost.toFixed(2));
-  billObj.billProfit = Number(((billObj.totalAmount || 0) - ((billObj.directCosts || 0) + billObj.vendorTotalPurchase)).toFixed(2));
+  billObj.totalCashOut = Number(totalCashOut.toFixed(2));
+  billObj.expenseCashOut = Number(expenseCashOut.toFixed(2));
+  billObj.billProfit = projectGrossProfit;
 
   return {
     bill: billObj,
@@ -229,8 +262,9 @@ exports.getBillById = async (id) => {
       totalCashCollected: bill.totalCashIn,
       customerDue: bill.customerDue,
       directCosts: bill.directCosts || 0,
-      materialCost,
-      directExpenseCost,
+      materialCost: Number(materialCost.toFixed(2)),
+      directExpenseCost: Number(totalCashOut.toFixed(2)),
+      expenseCashOut: Number(expenseCashOut.toFixed(2)),
       totalProjectCost,
       projectGrossProfit,
       profitMarginPercent,
