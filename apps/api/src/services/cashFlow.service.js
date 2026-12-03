@@ -313,6 +313,59 @@ exports.deleteCashIn = async (id) => {
 // Cash Out Operations
 // -------------------------------------------------------------
 
+function mapChargeNameToCashOutType(name) {
+  const clean = String(name || '').trim();
+  if (/transport|carriage|delivery|load/i.test(clean)) return 'transport';
+  if (/fitting|labor|labour|install/i.test(clean)) return 'fitting_charge';
+  if (/commission/i.test(clean)) return 'commission';
+  if (/return/i.test(clean)) return 'sales_return';
+  if (/patty|petty|box/i.test(clean)) return 'petty_box';
+  return 'others';
+}
+
+function findMatchingBillCharge(bill, type, expenseCategory) {
+  if (!bill) return null;
+  let charges = [];
+  if (Array.isArray(bill.otherCharges) && bill.otherCharges.length > 0) {
+    charges = bill.otherCharges
+      .map((c) => ({ name: String(c?.name || '').trim(), amount: Number(c?.amount) || 0 }))
+      .filter((c) => c.name.length > 0);
+  } else {
+    charges = [
+      { name: 'Transport Charge', amount: Number(bill.transportCharge) || 0 },
+      { name: 'Fitting & Labor', amount: Number(bill.fittingCharge) || 0 },
+      { name: 'Sales Commission', amount: Number(bill.salesCommission) || 0 },
+      { name: 'Patty / Box', amount: Number(bill.pattyBoxCharge) || 0 },
+      { name: 'Sales Return', amount: Number(bill.salesReturn) || 0 },
+    ].filter((c) => c.amount > 0);
+  }
+  if (charges.length === 0) return null;
+
+  const cleanCat = String(expenseCategory || '').trim().toLowerCase();
+  if (cleanCat) {
+    const byName = charges.find((c) => c.name.toLowerCase() === cleanCat);
+    if (byName) return byName;
+  }
+  if (type && type !== 'others') {
+    const byType = charges.find((c) => mapChargeNameToCashOutType(c.name) === type);
+    if (byType) return byType;
+  }
+  return null;
+}
+
+async function sumPaidForBillCharge(billId, chargeName, mappedType, excludeId = null) {
+  const query = { billId };
+  if (excludeId) query._id = { $ne: excludeId };
+  const rows = await CashOut.find(query);
+  const cleanTarget = String(chargeName || '').trim().toLowerCase();
+  return rows.reduce((acc, r) => {
+    const rowCat = String(r.expenseCategory || '').trim().toLowerCase();
+    const matchesByName = cleanTarget && rowCat && rowCat === cleanTarget;
+    const matchesByType = !rowCat && mappedType && mappedType !== 'others' && r.type === mappedType;
+    return (matchesByName || matchesByType) ? acc + (Number(r.amount) || 0) : acc;
+  }, 0);
+}
+
 exports.listCashOut = async ({ search, type, vendorId, billId, employeeId, shareholderId, paymentMethod, page = 1, limit = 20 }) => {
   const query = {};
   if (type) query.type = type;
@@ -461,6 +514,44 @@ exports.recordCashOut = async (data, userId) => {
     if (!payload.employeeId) delete payload.employeeId;
     if (!payload.shareholderId) delete payload.shareholderId;
 
+    // Duplicate / overpayment exception for Master Bill Other Charges (e.g. Transport Charge)
+    let matchedBillCharge = null;
+    if (payload.billId && payload.type !== 'purchase') {
+      const linkedBill = await Bill.findById(payload.billId);
+      if (linkedBill) {
+        matchedBillCharge = findMatchingBillCharge(linkedBill, payload.type, payload.expenseCategory);
+        if (matchedBillCharge) {
+          if (!payload.expenseCategory) {
+            payload.expenseCategory = matchedBillCharge.name;
+          }
+          const paidSoFar = await sumPaidForBillCharge(payload.billId, matchedBillCharge.name, payload.type);
+          if (matchedBillCharge.amount > 0) {
+            const remaining = Math.max(0, Number((matchedBillCharge.amount - paidSoFar).toFixed(2)));
+            if (remaining <= 0) {
+              const err = new Error(
+                `${matchedBillCharge.name} for Bill #${linkedBill.billNumber} is already fully paid (Paid: ৳${paidSoFar}). Duplicate payment is not allowed.`
+              );
+              err.statusCode = 409;
+              throw err;
+            }
+            if (amt > remaining) {
+              const err = new Error(
+                `Disbursement (৳${amt}) exceeds remaining due (৳${remaining}) for ${matchedBillCharge.name} on Bill #${linkedBill.billNumber}.`
+              );
+              err.statusCode = 400;
+              throw err;
+            }
+          } else if (paidSoFar > 0) {
+            const err = new Error(
+              `${matchedBillCharge.name} for Bill #${linkedBill.billNumber} is already paid (Paid: ৳${paidSoFar}).`
+            );
+            err.statusCode = 409;
+            throw err;
+          }
+        }
+      }
+    }
+
     if (!payload.voucherNumber) {
       payload.voucherNumber = await generateNextVoucherNumber();
     }
@@ -472,7 +563,7 @@ exports.recordCashOut = async (data, userId) => {
 
     const saved = await record.save();
 
-    // Post-save atomic overpayment guard for concurrent requests
+    // Post-save atomic overpayment guard for concurrent requests (Vendor Bill)
     if (saved.vendorBillId && vendorBillNet !== null) {
       const allPayments = await CashOut.find({ vendorBillId: saved.vendorBillId });
       const totalPaidAfterSave = allPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
@@ -480,6 +571,20 @@ exports.recordCashOut = async (data, userId) => {
         await saved.deleteOne();
         await syncVendorBillAfterCashOut(saved.vendorBillId);
         const err = new Error('Concurrent disbursement exceeded vendor bill due amount. Duplicate payment was rejected.');
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+
+    // Post-save atomic overpayment guard for concurrent requests (Bill Other Charge)
+    if (saved.billId && matchedBillCharge && matchedBillCharge.amount > 0) {
+      const totalChargePaid = await sumPaidForBillCharge(saved.billId, matchedBillCharge.name, saved.type);
+      if (totalChargePaid > matchedBillCharge.amount + 0.001) {
+        await saved.deleteOne();
+        await syncBillAfterCashOut(saved.billId);
+        const err = new Error(
+          `${matchedBillCharge.name} is already fully paid. Duplicate payment was rejected.`
+        );
         err.statusCode = 409;
         throw err;
       }
@@ -580,6 +685,27 @@ exports.updateCashOut = async (id, data) => {
       );
       err.statusCode = 400;
       throw err;
+    }
+  }
+
+  const nextType = data.type !== undefined ? data.type : existing.type;
+  const nextExpenseCategory = data.expenseCategory !== undefined ? String(data.expenseCategory || '').trim() : existing.expenseCategory;
+
+  if (nextBillId && nextType !== 'purchase') {
+    const linkedBill = await Bill.findById(nextBillId);
+    if (linkedBill) {
+      const matchedCharge = findMatchingBillCharge(linkedBill, nextType, nextExpenseCategory);
+      if (matchedCharge && matchedCharge.amount > 0) {
+        const otherPaid = await sumPaidForBillCharge(nextBillId, matchedCharge.name, nextType, id);
+        const maxAllowedCharge = Math.max(0, Number((matchedCharge.amount - otherPaid).toFixed(2)));
+        if (amt > maxAllowedCharge) {
+          const err = new Error(
+            `Updated disbursement (৳${amt}) exceeds remaining due (৳${maxAllowedCharge}) for ${matchedCharge.name} on Bill #${linkedBill.billNumber}.`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+      }
     }
   }
 

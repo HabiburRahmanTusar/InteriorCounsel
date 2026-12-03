@@ -134,11 +134,11 @@ export class CashFlowComponent implements OnInit {
 
   loadData() {
     this.loading.set(true);
-    this.commercialService.getCashIn().subscribe({
+    this.commercialService.getCashIn({ limit: 200 }).subscribe({
       next: (res) => this.cashInList.set(res.data || []),
     });
 
-    this.commercialService.getCashOut().subscribe({
+    this.commercialService.getCashOut({ limit: 200 }).subscribe({
       next: (res) => {
         this.cashOutList.set(res.data || []);
         this.loading.set(false);
@@ -510,8 +510,42 @@ export class CashFlowComponent implements OnInit {
     return Boolean(b.transportCharge || b.fittingCharge || b.salesCommission || b.salesReturn || b.pattyBoxCharge);
   }
 
-  get outExpenseTypeOptions(): Array<{ key: string; type: string; label: string; chargeName: string; billedAmount?: number }> {
-    const options: Array<{ key: string; type: string; label: string; chargeName: string; billedAmount?: number }> = [
+  getPaidAmountForBillCharge(billId: string, chargeName: string, mappedType: string): number {
+    if (!billId) return 0;
+    const editingId = this.editingOutId();
+    const cleanTarget = String(chargeName || '').trim().toLowerCase();
+    const total = this.cashOutList().reduce((acc, c: any) => {
+      if (editingId && c._id === editingId) return acc;
+      const cBillId = c.billId?._id || c.billId || '';
+      if (cBillId !== billId) return acc;
+      const rowCat = String(c.expenseCategory || '').trim().toLowerCase();
+      const matchesByName = cleanTarget && rowCat && rowCat === cleanTarget;
+      const matchesByType = !rowCat && mappedType && mappedType !== 'others' && c.type === mappedType;
+      return (matchesByName || matchesByType) ? acc + (Number(c.amount) || 0) : acc;
+    }, 0);
+    return Number(total.toFixed(2));
+  }
+
+  get outExpenseTypeOptions(): Array<{
+    key: string;
+    type: string;
+    label: string;
+    chargeName: string;
+    billedAmount?: number;
+    alreadyPaid?: number;
+    remainingDue?: number;
+    isFullyPaid?: boolean;
+  }> {
+    const options: Array<{
+      key: string;
+      type: string;
+      label: string;
+      chargeName: string;
+      billedAmount?: number;
+      alreadyPaid?: number;
+      remainingDue?: number;
+      isFullyPaid?: boolean;
+    }> = [
       { key: 'purchase', type: 'purchase', label: 'Supplier Payment', chargeName: 'Supplier Payment' },
     ];
 
@@ -544,8 +578,27 @@ export class CashFlowComponent implements OnInit {
         for (const c of billCharges) {
           const mappedType = this.mapChargeNameToCashOutType(c.name);
           const key = `charge::${mappedType}::${c.name}`;
-          const label = c.amount > 0 ? `${c.name} (Bill: ৳${c.amount.toLocaleString()})` : c.name;
-          options.push({ key, type: mappedType, label, chargeName: c.name, billedAmount: c.amount });
+          const alreadyPaid = this.getPaidAmountForBillCharge(bill._id, c.name, mappedType);
+          const remainingDue = c.amount > 0 ? Math.max(0, Number((c.amount - alreadyPaid).toFixed(2))) : 0;
+          const isFullyPaid = c.amount > 0 ? remainingDue <= 0 : alreadyPaid > 0;
+          let label = c.name;
+          if (isFullyPaid) {
+            label = `${c.name} — ✓ Already Paid (৳${alreadyPaid.toLocaleString()})`;
+          } else if (alreadyPaid > 0) {
+            label = `${c.name} (Due: ৳${remainingDue.toLocaleString()} / Bill: ৳${c.amount.toLocaleString()})`;
+          } else if (c.amount > 0) {
+            label = `${c.name} (Bill: ৳${c.amount.toLocaleString()})`;
+          }
+          options.push({
+            key,
+            type: mappedType,
+            label,
+            chargeName: c.name,
+            billedAmount: c.amount,
+            alreadyPaid,
+            remainingDue,
+            isFullyPaid,
+          });
         }
       } else {
         options.push(...defaultCharges);
@@ -567,16 +620,45 @@ export class CashFlowComponent implements OnInit {
     return options;
   }
 
+  get selectedOutChargeOption() {
+    if (!this.selectedOutBill() || this.formOut.type === 'purchase') return null;
+    return this.outExpenseTypeOptions.find((o) => o.key === this.selectedOutTypeKey) || null;
+  }
+
+  get isOtherChargeBlocked(): boolean {
+    const opt = this.selectedOutChargeOption;
+    if (!opt) return false;
+    if (opt.isFullyPaid && !this.editingOutId()) return true;
+    const billed = Number(opt.billedAmount) || 0;
+    if (billed > 0) {
+      const maxAllowed = opt.remainingDue !== undefined ? opt.remainingDue : billed;
+      if (Number(this.formOut.amount || 0) > maxAllowed) return true;
+    }
+    return false;
+  }
+
   onOutTypeKeyChange(key: string): void {
     const opt = this.outExpenseTypeOptions.find((o) => o.key === key);
     if (!opt) return;
+    if (opt.isFullyPaid && !this.editingOutId()) {
+      this.toastr.error(
+        `${opt.chargeName} is already fully paid (Paid: ৳${(opt.alreadyPaid || 0).toLocaleString()}). Duplicate payment is not allowed.`,
+        'Already Paid'
+      );
+    }
     this.selectedOutTypeKey = opt.key;
     this.formOut.type = opt.type;
     this.formOut.expenseCategory = opt.chargeName;
     if (opt.type !== 'purchase') {
       this.clearOutVendorBill();
-      if (!this.editingOutId() && opt.billedAmount && opt.billedAmount > 0) {
-        this.formOut.amount = opt.billedAmount;
+      if (!this.editingOutId()) {
+        if (opt.isFullyPaid) {
+          this.formOut.amount = 0;
+        } else if (opt.remainingDue && opt.remainingDue > 0) {
+          this.formOut.amount = opt.remainingDue;
+        } else if (opt.billedAmount && opt.billedAmount > 0) {
+          this.formOut.amount = opt.billedAmount;
+        }
       }
     }
   }
@@ -588,7 +670,7 @@ export class CashFlowComponent implements OnInit {
     this.showOutBillDropdown.set(false);
     if (!this.editingOutId()) {
       const stillValid = this.outExpenseTypeOptions.find((o) => o.key === this.selectedOutTypeKey);
-      if (!stillValid) {
+      if (!stillValid || stillValid.isFullyPaid) {
         this.selectedOutTypeKey = 'purchase';
         this.formOut.type = 'purchase';
         this.formOut.expenseCategory = 'Supplier Payment';
@@ -603,7 +685,7 @@ export class CashFlowComponent implements OnInit {
     this.showOutBillDropdown.set(false);
     if (!this.editingOutId()) {
       const stillValid = this.outExpenseTypeOptions.find((o) => o.key === this.selectedOutTypeKey);
-      if (!stillValid) {
+      if (!stillValid || stillValid.isFullyPaid) {
         this.selectedOutTypeKey = 'purchase';
         this.formOut.type = 'purchase';
         this.formOut.expenseCategory = 'Supplier Payment';
@@ -791,6 +873,26 @@ export class CashFlowComponent implements OnInit {
       if (Number(this.formOut.amount) > due) {
         this.toastr.warning(
           `Disbursement amount (৳${Number(this.formOut.amount).toLocaleString()}) cannot exceed the due amount (৳${due.toLocaleString()}).`,
+          'Exceeds Due Amount'
+        );
+        return;
+      }
+    }
+
+    if (this.formOut.type !== 'purchase' && this.selectedOutChargeOption) {
+      const opt = this.selectedOutChargeOption;
+      if (opt.isFullyPaid && !this.editingOutId()) {
+        this.toastr.error(
+          `${opt.chargeName} is already fully paid (Paid: ৳${(opt.alreadyPaid || 0).toLocaleString()}). Duplicate payment is not allowed.`,
+          'Already Paid'
+        );
+        return;
+      }
+      const billed = Number(opt.billedAmount) || 0;
+      const remaining = opt.remainingDue !== undefined ? opt.remainingDue : billed;
+      if (billed > 0 && Number(this.formOut.amount) > remaining) {
+        this.toastr.error(
+          `Disbursement amount (৳${Number(this.formOut.amount).toLocaleString()}) cannot exceed remaining due (৳${remaining.toLocaleString()}) for ${opt.chargeName}.`,
           'Exceeds Due Amount'
         );
         return;
