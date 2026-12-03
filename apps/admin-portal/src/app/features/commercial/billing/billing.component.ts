@@ -591,7 +591,13 @@ export class BillingComponent implements OnInit {
     const nextBillNo = `A${maxNum + 1}`;
 
     const user = this.currentUser();
-    const salespersonName = user?.name || 'tusar';
+    const rawUserName = String(user?.name || '').trim();
+    const userRole = String(user?.role || '').toLowerCase();
+    const isAdminUser =
+      userRole === 'admin' ||
+      userRole === 'super_admin' ||
+      rawUserName.toLowerCase() === 'system admin';
+    const salespersonName = isAdminUser ? '' : rawUserName;
     const defaultClient = this.clients()[0];
 
     this.formBill = {
@@ -1441,14 +1447,13 @@ export class BillingComponent implements OnInit {
   }
 
   getInvoiceSalesperson(inv: any): string {
-    if (!inv) return '';
-    if (inv.salesperson && typeof inv.salesperson === 'string' && inv.salesperson.trim()) {
-      return inv.salesperson.trim();
-    }
+    if (!inv) return '—';
+    const directName = String(inv.salespersonName || inv.salesperson || '').trim();
+    if (directName) return directName;
     if (inv.salespersonId && typeof inv.salespersonId === 'object' && inv.salespersonId.name) {
-      return inv.salespersonId.name.trim();
+      return String(inv.salespersonId.name).trim();
     }
-    return 'In-House';
+    return '—';
   }
 
   exportBillsExcel() {

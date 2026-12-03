@@ -261,7 +261,7 @@ export class ProjectsComponent implements OnInit {
                   customer: b.customerId?.name || 'Valued Client',
                   customerId: b.customerId?._id || b.customerId,
                   type: 'Interior Fit-out',
-                  manager: b.salespersonId?.name || 'System Admin',
+                  manager: b.salespersonName || b.salespersonId?.name || '—',
                   designer: 'Interior Counsel Design Team',
                   loc: b.siteLocation || 'Dhaka',
                   budget: b.totalAmount || 0,

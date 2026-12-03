@@ -329,11 +329,24 @@ export class VendorBillsComponent implements OnInit {
   }
 
   getSalespersonName(bill: any): string {
-    if (!bill) return 'System Admin';
+    if (!bill) return '—';
+    const directName = String(bill.salespersonName || bill.salesperson || '').trim();
+    if (directName) return directName;
     if (bill.salespersonId && typeof bill.salespersonId === 'object') {
-      return bill.salespersonId.name || 'System Admin';
+      return bill.salespersonId.name || '—';
     }
-    return bill.salespersonName || 'System Admin';
+    return '—';
+  }
+
+  getSalespersonSubtitle(bill: any): string {
+    if (!bill) return 'Salesperson';
+    const displayed = this.getSalespersonName(bill).toLowerCase();
+    const popObj = bill.salespersonId && typeof bill.salespersonId === 'object' ? bill.salespersonId : null;
+    const popName = String(popObj?.name || '').trim().toLowerCase();
+    if (popObj?.employeeId && (!popName || popName === displayed)) {
+      return 'ID: ' + popObj.employeeId;
+    }
+    return 'Salesperson';
   }
 
   getCustomerName(bill: any): string {

@@ -348,36 +348,48 @@ async function syncBillSuppliers(bill, items = []) {
 }
 
 async function resolveSalesperson(data) {
-  if (data.salesperson && String(data.salesperson).trim()) {
-    const cleanName = String(data.salesperson).trim();
-    data.salespersonName = cleanName;
-    if (!data.salespersonId) {
-      const User = require('../models/User');
-      const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      let sp = await User.findOne({ name: { $regex: new RegExp(`^${escaped}$`, 'i') } });
-      if (!sp) {
-        const count = await User.countDocuments();
-        const slug = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'sp';
-        const bcrypt = require('bcryptjs');
-        const hashedPassword = await bcrypt.hash('sales123', 10);
-        try {
-          sp = new User({
-            employeeId: `EMP-${Date.now().toString().slice(-5)}`,
-            name: cleanName,
-            email: `${slug}${count + 1}@interiorcounsel.com`,
-            password: hashedPassword,
-            designation: 'Sales Executive',
-            role: 'employee',
-            status: 'active',
-          });
-          await sp.save();
-        } catch (err) {
-          sp = await User.findOne();
-        }
+  const cleanName = String(data.salesperson || data.salespersonName || '').trim();
+  if (!cleanName) return;
+
+  data.salespersonName = cleanName;
+  const User = require('../models/User');
+
+  // Keep provided salespersonId only if it actually matches the requested salesperson name
+  if (data.salespersonId) {
+    try {
+      const existingSp = await User.findById(data.salespersonId).select('name');
+      if (existingSp && existingSp.name && existingSp.name.trim().toLowerCase() === cleanName.toLowerCase()) {
+        return;
       }
-      if (sp) data.salespersonId = sp._id;
+    } catch {
+      // Invalid ObjectId or lookup failure — resolve by name below
     }
   }
+
+  const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const exactNameQuery = { name: { $regex: new RegExp(`^${escaped}$`, 'i') } };
+  let sp = await User.findOne(exactNameQuery);
+  if (!sp) {
+    const count = await User.countDocuments();
+    const slug = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'sp';
+    const bcrypt = require('bcryptjs');
+    const hashedPassword = await bcrypt.hash('sales123', 10);
+    try {
+      sp = new User({
+        employeeId: `EMP-${Date.now().toString().slice(-5)}`,
+        name: cleanName,
+        email: `${slug}${count + 1}@interiorcounsel.com`,
+        password: hashedPassword,
+        designation: 'Sales Executive',
+        role: 'employee',
+        status: 'active',
+      });
+      await sp.save();
+    } catch {
+      sp = await User.findOne(exactNameQuery);
+    }
+  }
+  if (sp) data.salespersonId = sp._id;
 }
 
 exports.createBill = async (data) => {
@@ -428,6 +440,11 @@ exports.createBill = async (data) => {
 
   await resolveSalesperson(data);
 
+  if (!data.salespersonId && data.fallbackSalespersonId) {
+    data.salespersonId = data.fallbackSalespersonId;
+  }
+  delete data.fallbackSalespersonId;
+
   if (!data.salespersonId) {
     const User = require('../models/User');
     const fallbackUser = await User.findOne();
@@ -469,6 +486,7 @@ exports.updateBill = async (id, data) => {
   }
 
   await resolveSalesperson(data);
+  delete data.fallbackSalespersonId;
 
   const totals = calculateBillTotals({
     items: data.items !== undefined ? data.items : existing.items,

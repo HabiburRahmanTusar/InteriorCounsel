@@ -206,11 +206,13 @@ export class VendorsComponent implements OnInit {
   }
 
   getSalespersonName(bill: any): string {
-    if (!bill) return 'System Admin';
+    if (!bill) return '—';
+    const directName = String(bill.salespersonName || bill.salesperson || '').trim();
+    if (directName) return directName;
     if (bill.salespersonId && typeof bill.salespersonId === 'object') {
-      return bill.salespersonId.name || 'System Admin';
+      return bill.salespersonId.name || '—';
     }
-    return bill.salespersonName || 'System Admin';
+    return '—';
   }
 
   getCustomerName(bill: any): string {

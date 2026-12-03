@@ -23,7 +23,7 @@ exports.create = async (req, res, next) => {
   try {
     const bill = await billingService.createBill({
       ...req.body,
-      salespersonId: req.body.salespersonId || req.user.id,
+      fallbackSalespersonId: req.user?.id,
     });
     return apiResponse.created(res, bill, 'Bill created successfully');
   } catch (err) {
