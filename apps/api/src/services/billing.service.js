@@ -10,6 +10,8 @@ const PROFIT_CASHOUT_EXPENSE_TYPES = new Set([
   'sales_return',
   'commission',
   'fitting_charge',
+  'petty_box',
+  'others',
 ]);
 
 function calculateBillTotals(data) {

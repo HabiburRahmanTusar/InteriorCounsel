@@ -368,8 +368,10 @@ exports.recordCashOut = async (data, userId) => {
   }
 
   const receivedByName = String(data.receivedByName || '').trim();
+  const expenseCategory = String(data.expenseCategory || '').trim();
   const lockKey = [
     data.type || 'purchase',
+    expenseCategory.toLowerCase(),
     data.vendorBillId || '',
     data.billId || '',
     amt.toFixed(2),
@@ -392,6 +394,7 @@ exports.recordCashOut = async (data, userId) => {
       receivedByName,
       createdAt: { $gte: recentCutoff },
     };
+    if (expenseCategory) dupQuery.expenseCategory = expenseCategory;
     if (data.vendorBillId) dupQuery.vendorBillId = data.vendorBillId;
     if (data.billId) dupQuery.billId = data.billId;
 
@@ -404,7 +407,7 @@ exports.recordCashOut = async (data, userId) => {
       throw err;
     }
 
-    const payload = { ...data, amount: amt };
+    const payload = { ...data, amount: amt, expenseCategory };
     if (payload.receivedByName !== undefined) {
       payload.receivedByName = receivedByName;
     }
@@ -582,6 +585,7 @@ exports.updateCashOut = async (id, data) => {
 
   const updateFields = {
     type: data.type !== undefined ? data.type : existing.type,
+    expenseCategory: data.expenseCategory !== undefined ? String(data.expenseCategory || '').trim() : existing.expenseCategory,
     date: data.date ? new Date(data.date) : existing.date,
     amount: amt,
     paymentMethod: data.paymentMethod !== undefined ? data.paymentMethod : existing.paymentMethod,

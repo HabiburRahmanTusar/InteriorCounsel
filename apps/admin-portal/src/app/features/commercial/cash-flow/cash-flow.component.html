@@ -186,7 +186,7 @@
               >
                 <td class="px-5 py-4 font-semibold text-rose-600">{{ item.voucherNumber }}</td>
                 <td class="px-5 py-4">{{ item.date | date:'dd MMM yyyy' }}</td>
-                <td class="px-5 py-4 font-medium">{{ formatExpenseType(item.type) }}</td>
+                <td class="px-5 py-4 font-medium">{{ item.expenseCategory || formatExpenseType(item.type) }}</td>
                 <td class="px-5 py-4">
                   {{ item.vendorId?.name || item.employeeId?.name || item.shareholderId?.name || item.recipientName || '—' }}
                 </td>
@@ -600,42 +600,13 @@
         </div>
 
         <div class="space-y-3 text-sm">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Disbursement Date</label>
-              <input
-                type="date"
-                [(ngModel)]="formOut.date"
-                class="w-full p-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-              />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Expense / Payment Type</label>
-              <select [(ngModel)]="formOut.type" class="w-full p-2.5 rounded-xl border border-slate-200">
-                @if (isOfficeExpenseModal()) {
-                  <optgroup label="Office Expenses (Deducted from Profit)">
-                    <option value="operating_expense">Office and Administration Expenses</option>
-                    <option value="showroom_rent">Office / Showroom Rent</option>
-                    <option value="salary">Staff Salary</option>
-                    <option value="electricity_bill">Electricity Expenses</option>
-                    <option value="wasa_bill">WASA & Water Expenses</option>
-                    <option value="mobile_bill">Mobile / Phone & Internet</option>
-                    <option value="conveyance">Conveyance & Travel</option>
-                    <option value="entertainment">Guest Hospitality & Entertainment</option>
-                    <option value="showroom_expense">Showroom Supplies</option>
-                    <option value="vat">VAT & Taxes</option>
-                    <option value="petty_cash">Petty Cash Top-up</option>
-                    <option value="others">Other Expenses</option>
-                  </optgroup>
-                } @else {
-                  <option value="purchase">Supplier Payment</option>
-                  <option value="transport">Transport Charge</option>
-                  <option value="sales_return">Sales Return</option>
-                  <option value="commission">Sales Commission</option>
-                  <option value="fitting_charge">Fitting Charge</option>
-                }
-              </select>
-            </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Disbursement Date</label>
+            <input
+              type="date"
+              [(ngModel)]="formOut.date"
+              class="w-full p-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
           </div>
 
           <div>
@@ -733,7 +704,44 @@
                   </div>
                 }
               </div>
-              <p class="text-[11px] text-slate-400 mt-1">If this cash disbursement is incurred for a specific client bill, search and select it here so it hits the bill's cash out and profit.</p>
+              <p class="text-[11px] text-slate-400 mt-1">Select a Master Bill to load its Other Charges &amp; supplier lines into Expense / Payment Type below.</p>
+            }
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Expense / Payment Type</label>
+            @if (isOfficeExpenseModal()) {
+              <select [(ngModel)]="formOut.type" class="w-full p-2.5 rounded-xl border border-slate-200">
+                <optgroup label="Office Expenses (Deducted from Profit)">
+                  <option value="operating_expense">Office and Administration Expenses</option>
+                  <option value="showroom_rent">Office / Showroom Rent</option>
+                  <option value="salary">Staff Salary</option>
+                  <option value="electricity_bill">Electricity Expenses</option>
+                  <option value="wasa_bill">WASA & Water Expenses</option>
+                  <option value="mobile_bill">Mobile / Phone & Internet</option>
+                  <option value="conveyance">Conveyance & Travel</option>
+                  <option value="entertainment">Guest Hospitality & Entertainment</option>
+                  <option value="showroom_expense">Showroom Supplies</option>
+                  <option value="vat">VAT & Taxes</option>
+                  <option value="petty_cash">Petty Cash Top-up</option>
+                  <option value="others">Other Expenses</option>
+                </optgroup>
+              </select>
+            } @else {
+              <select
+                [ngModel]="selectedOutTypeKey"
+                (ngModelChange)="onOutTypeKeyChange($event)"
+                class="w-full p-2.5 rounded-xl border border-slate-200 bg-white font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              >
+                @for (opt of outExpenseTypeOptions; track opt.key) {
+                  <option [value]="opt.key">{{ opt.label }}</option>
+                }
+              </select>
+              @if (selectedOutBill() && selectedBillHasOtherCharges) {
+                <small class="block text-[11px] text-amber-700 font-medium mt-1">
+                  Showing Supplier Payment + Other Charges from Bill #{{ selectedOutBill()?.billNumber }}.
+                </small>
+              }
             }
           </div>
 
@@ -1135,7 +1143,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50/70 p-4 rounded-2xl border border-slate-100">
             <div>
               <span class="text-[10px] uppercase font-bold text-slate-400 block">Expense / Payment Type</span>
-              <span class="font-bold text-slate-900">{{ formatExpenseType(d.type) }}</span>
+              <span class="font-bold text-slate-900">{{ d.expenseCategory || formatExpenseType(d.type) }}</span>
             </div>
             <div>
               <span class="text-[10px] uppercase font-bold text-slate-400 block">Beneficiary / Payee</span>

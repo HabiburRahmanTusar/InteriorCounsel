@@ -103,9 +103,12 @@ export class CashFlowComponent implements OnInit {
     receivedByName: '',
   };
 
+  selectedOutTypeKey = 'purchase';
+
   formOut: any = {
     date: new Date().toISOString().slice(0, 10),
     type: 'purchase',
+    expenseCategory: 'Supplier Payment',
     amount: 0,
     paymentMethod: 'cash',
     vendorId: '',
@@ -283,9 +286,11 @@ export class CashFlowComponent implements OnInit {
     this.editingOutOriginalAmount = 0;
     this.editingOutOriginalVendorBillId = '';
     this.submittingOut.set(false);
+    this.selectedOutTypeKey = defaultType === 'purchase' ? 'purchase' : defaultType;
     this.formOut = {
       date: new Date().toISOString().slice(0, 10),
       type: defaultType,
+      expenseCategory: defaultType === 'purchase' ? 'Supplier Payment' : '',
       amount: 0,
       paymentMethod: 'cash',
       vendorId: '',
@@ -311,7 +316,7 @@ export class CashFlowComponent implements OnInit {
     if (!item?._id) return;
     this.closeDetailModal();
 
-    const salesOutTypes = new Set(['purchase', 'transport', 'sales_return', 'commission', 'fitting_charge', 'petty_box', 'withdraw_profit']);
+    const salesOutTypes = new Set(['purchase', 'transport', 'sales_return', 'commission', 'fitting_charge', 'petty_box', 'others', 'withdraw_profit']);
     const isOffice = !salesOutTypes.has(item.type);
     this.isOfficeExpenseModal.set(isOffice);
 
@@ -327,6 +332,7 @@ export class CashFlowComponent implements OnInit {
     this.formOut = {
       date: item.date ? new Date(item.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
       type: item.type || 'purchase',
+      expenseCategory: item.expenseCategory || '',
       amount: Number(item.amount) || 0,
       paymentMethod: item.paymentMethod || 'cash',
       vendorId: vId,
@@ -352,6 +358,14 @@ export class CashFlowComponent implements OnInit {
       this.outBillSearch = '';
     }
     this.showOutBillDropdown.set(false);
+
+    // Resolve dropdown key against the hydrated Master Bill's options
+    const opts = this.outExpenseTypeOptions;
+    const catLower = String(item.expenseCategory || '').trim().toLowerCase();
+    const matchedOpt =
+      opts.find((o) => catLower && o.chargeName.toLowerCase() === catLower) ||
+      opts.find((o) => o.type === item.type);
+    this.selectedOutTypeKey = matchedOpt ? matchedOpt.key : (item.type || 'purchase');
 
     // Hydrate Vendor Bill preview without overwriting formOut.amount
     if (vBillId) {
@@ -477,11 +491,109 @@ export class CashFlowComponent implements OnInit {
     }
   }
 
+  mapChargeNameToCashOutType(name: string): string {
+    const clean = String(name || '').trim();
+    if (/transport|carriage|delivery|load/i.test(clean)) return 'transport';
+    if (/fitting|labor|labour|install/i.test(clean)) return 'fitting_charge';
+    if (/commission/i.test(clean)) return 'commission';
+    if (/return/i.test(clean)) return 'sales_return';
+    if (/patty|petty|box/i.test(clean)) return 'petty_box';
+    return 'others';
+  }
+
+  get selectedBillHasOtherCharges(): boolean {
+    const b = this.selectedOutBill();
+    if (!b) return false;
+    if (Array.isArray(b.otherCharges) && b.otherCharges.some((c: any) => String(c?.name || '').trim())) {
+      return true;
+    }
+    return Boolean(b.transportCharge || b.fittingCharge || b.salesCommission || b.salesReturn || b.pattyBoxCharge);
+  }
+
+  get outExpenseTypeOptions(): Array<{ key: string; type: string; label: string; chargeName: string; billedAmount?: number }> {
+    const options: Array<{ key: string; type: string; label: string; chargeName: string; billedAmount?: number }> = [
+      { key: 'purchase', type: 'purchase', label: 'Supplier Payment', chargeName: 'Supplier Payment' },
+    ];
+
+    const defaultCharges: Array<{ key: string; type: string; label: string; chargeName: string }> = [
+      { key: 'transport', type: 'transport', label: 'Transport Charge', chargeName: 'Transport Charge' },
+      { key: 'sales_return', type: 'sales_return', label: 'Sales Return', chargeName: 'Sales Return' },
+      { key: 'commission', type: 'commission', label: 'Sales Commission', chargeName: 'Sales Commission' },
+      { key: 'fitting_charge', type: 'fitting_charge', label: 'Fitting Charge', chargeName: 'Fitting Charge' },
+    ];
+
+    const bill = this.selectedOutBill();
+    if (bill) {
+      let billCharges: Array<{ name: string; amount: number }> = [];
+      if (Array.isArray(bill.otherCharges) && bill.otherCharges.length > 0) {
+        billCharges = bill.otherCharges
+          .map((c: any) => ({ name: String(c?.name || '').trim(), amount: Number(c?.amount) || 0 }))
+          .filter((c: { name: string; amount: number }) => c.name.length > 0);
+      } else {
+        const legacy: Array<{ name: string; amount: number }> = [
+          { name: 'Transport Charge', amount: Number(bill.transportCharge) || 0 },
+          { name: 'Fitting & Labor', amount: Number(bill.fittingCharge) || 0 },
+          { name: 'Sales Commission', amount: Number(bill.salesCommission) || 0 },
+          { name: 'Patty / Box', amount: Number(bill.pattyBoxCharge) || 0 },
+          { name: 'Sales Return', amount: Number(bill.salesReturn) || 0 },
+        ];
+        billCharges = legacy.filter((c) => c.amount > 0);
+      }
+
+      if (billCharges.length > 0) {
+        for (const c of billCharges) {
+          const mappedType = this.mapChargeNameToCashOutType(c.name);
+          const key = `charge::${mappedType}::${c.name}`;
+          const label = c.amount > 0 ? `${c.name} (Bill: ৳${c.amount.toLocaleString()})` : c.name;
+          options.push({ key, type: mappedType, label, chargeName: c.name, billedAmount: c.amount });
+        }
+      } else {
+        options.push(...defaultCharges);
+      }
+    } else {
+      options.push(...defaultCharges);
+    }
+
+    if (this.editingOutId() && this.selectedOutTypeKey && !options.some((o) => o.key === this.selectedOutTypeKey)) {
+      const fallbackLabel = this.formOut.expenseCategory || this.formatExpenseType(this.formOut.type);
+      options.push({
+        key: this.selectedOutTypeKey,
+        type: this.formOut.type || 'others',
+        label: fallbackLabel,
+        chargeName: fallbackLabel,
+      });
+    }
+
+    return options;
+  }
+
+  onOutTypeKeyChange(key: string): void {
+    const opt = this.outExpenseTypeOptions.find((o) => o.key === key);
+    if (!opt) return;
+    this.selectedOutTypeKey = opt.key;
+    this.formOut.type = opt.type;
+    this.formOut.expenseCategory = opt.chargeName;
+    if (opt.type !== 'purchase') {
+      this.clearOutVendorBill();
+      if (!this.editingOutId() && opt.billedAmount && opt.billedAmount > 0) {
+        this.formOut.amount = opt.billedAmount;
+      }
+    }
+  }
+
   selectOutBill(bill: any): void {
     this.selectedOutBill.set(bill);
     this.formOut.billId = bill._id;
     this.outBillSearch = `${bill.billNumber} — ${bill.projectName || this.getCustomerName(bill)}`;
     this.showOutBillDropdown.set(false);
+    if (!this.editingOutId()) {
+      const stillValid = this.outExpenseTypeOptions.find((o) => o.key === this.selectedOutTypeKey);
+      if (!stillValid) {
+        this.selectedOutTypeKey = 'purchase';
+        this.formOut.type = 'purchase';
+        this.formOut.expenseCategory = 'Supplier Payment';
+      }
+    }
   }
 
   clearOutBill(): void {
@@ -489,6 +601,14 @@ export class CashFlowComponent implements OnInit {
     this.formOut.billId = '';
     this.outBillSearch = '';
     this.showOutBillDropdown.set(false);
+    if (!this.editingOutId()) {
+      const stillValid = this.outExpenseTypeOptions.find((o) => o.key === this.selectedOutTypeKey);
+      if (!stillValid) {
+        this.selectedOutTypeKey = 'purchase';
+        this.formOut.type = 'purchase';
+        this.formOut.expenseCategory = 'Supplier Payment';
+      }
+    }
   }
 
   getVendorBillDue(vb: any): number {
@@ -693,6 +813,7 @@ export class CashFlowComponent implements OnInit {
 
     const payload = {
       ...this.formOut,
+      expenseCategory: (this.formOut.expenseCategory || '').trim(),
       receivedByName: (this.formOut.receivedByName || '').trim(),
       receivedByPhone: (this.formOut.receivedByPhone || '').trim(),
     };

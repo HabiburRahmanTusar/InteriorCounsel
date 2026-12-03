@@ -27,6 +27,7 @@ const cashOutSchema = new mongoose.Schema(
     voucherNumber: { type: String, unique: true, uppercase: true, trim: true },
     date: { type: Date, default: Date.now },
     type: { type: String, enum: CASH_OUT_TYPES, required: true },
+    expenseCategory: { type: String, trim: true },
     amount: { type: Number, required: true, min: 0.01 },
     paymentMethod: {
       type: String,

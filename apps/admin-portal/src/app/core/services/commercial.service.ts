@@ -84,6 +84,7 @@ export interface CashOutRecord {
   voucherNumber: string;
   date: string;
   type: string;
+  expenseCategory?: string;
   amount: number;
   paymentMethod: string;
   vendorId?: any;

@@ -1315,6 +1315,8 @@ export class BillingComponent implements OnInit {
     'sales_return',
     'commission',
     'fitting_charge',
+    'petty_box',
+    'others',
   ]);
 
   getInvoiceCashOutExpensesForProfit(invoice: any): number {
