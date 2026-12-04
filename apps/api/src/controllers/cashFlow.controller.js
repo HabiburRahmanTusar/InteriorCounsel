@@ -65,3 +65,12 @@ exports.deleteCashOut = async (req, res, next) => {
     return next(err);
   }
 };
+
+exports.listEmployeeLoans = async (req, res, next) => {
+  try {
+    const result = await cashFlowService.listEmployeeLoans(req.query);
+    return apiResponse.ok(res, result, 'Employee loans ledger retrieved');
+  } catch (err) {
+    return next(err);
+  }
+};

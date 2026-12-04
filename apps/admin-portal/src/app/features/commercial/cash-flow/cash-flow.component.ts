@@ -25,10 +25,14 @@ export class CashFlowComponent implements OnInit {
   private toastr = inject(ToastrService);
   private route = inject(ActivatedRoute);
 
-  readonly activeTab = signal<'in' | 'out'>('in');
+  readonly activeTab = signal<'in' | 'out' | 'loans'>('in');
   readonly cashInList = signal<CashInRecord[]>([]);
   readonly cashOutList = signal<CashOutRecord[]>([]);
   readonly loading = signal(false);
+
+  // Employee Loan Ledger
+  employeeLoanSearch = '';
+  readonly selectedLoanAccount = signal<any | null>(null);
 
   // Modals
   readonly showInModal = signal(false);
@@ -39,6 +43,8 @@ export class CashFlowComponent implements OnInit {
   readonly editingOutId = signal<string | null>(null);
   private editingOutOriginalAmount = 0;
   private editingOutOriginalVendorBillId = '';
+  private editingOutOriginalType = '';
+  private editingOutOriginalEmployeeId = '';
 
   // Row Details Modal
   readonly detailModalType = signal<'in' | 'out' | null>(null);
@@ -91,6 +97,7 @@ export class CashFlowComponent implements OnInit {
     billSearch: '',
     billId: '',
     customerId: '',
+    employeeId: '',
     type: 'customer_payment',
     amount: 0,
     paymentMethod: 'cash',
@@ -117,6 +124,7 @@ export class CashFlowComponent implements OnInit {
     vendorId: '',
     vendorBillId: '',
     billId: '',
+    employeeId: '',
     shareholderId: '',
     recipientName: '',
     receivedByName: '',
@@ -227,7 +235,7 @@ export class CashFlowComponent implements OnInit {
       }
       if (qCust) {
         const customerName = String(
-          item.customerId?.name || item.customerId?.companyName || item.customerName || ''
+          item.customerId?.name || item.customerId?.companyName || item.employeeId?.name || item.customerName || ''
         ).toLowerCase();
         if (!customerName.includes(qCust)) return false;
       }
@@ -254,7 +262,7 @@ export class CashFlowComponent implements OnInit {
       }
       if (qSup) {
         const supplierName = String(
-          item.vendorId?.name || item.vendorName || item.recipientName || ''
+          item.vendorId?.name || item.employeeId?.name || item.shareholderId?.name || item.vendorName || item.recipientName || ''
         ).toLowerCase();
         if (!supplierName.includes(qSup)) return false;
       }
@@ -363,7 +371,7 @@ export class CashFlowComponent implements OnInit {
   // Modals & Submissions
   // -------------------------------------------------------------
 
-  openInModal() {
+  openInModal(defaultType: 'customer_payment' | 'employee_loan_return' = 'customer_payment', preselectEmployeeId: string = '') {
     const today = new Date().toISOString().slice(0, 10);
     const currentUser = this.authService.currentUser();
     const defaultReceiver = currentUser?.name || 'System Admin';
@@ -374,7 +382,8 @@ export class CashFlowComponent implements OnInit {
       billSearch: '',
       billId: '',
       customerId: '',
-      type: 'customer_payment',
+      employeeId: preselectEmployeeId || '',
+      type: defaultType,
       amount: 0,
       paymentMethod: 'cash',
       bankName: '',
@@ -390,6 +399,12 @@ export class CashFlowComponent implements OnInit {
     };
     this.selectedBill.set(null);
     this.matchingBills.set([]);
+    if (defaultType === 'employee_loan_return' && preselectEmployeeId) {
+      const summary = this.getEmployeeLoanSummary(preselectEmployeeId);
+      if (summary.outstanding > 0) {
+        this.formIn.amount = summary.outstanding;
+      }
+    }
     this.showInModal.set(true);
   }
 
@@ -398,17 +413,20 @@ export class CashFlowComponent implements OnInit {
     this.editingOutId.set(null);
     this.editingOutOriginalAmount = 0;
     this.editingOutOriginalVendorBillId = '';
+    this.editingOutOriginalType = '';
+    this.editingOutOriginalEmployeeId = '';
     this.submittingOut.set(false);
     this.selectedOutTypeKey = defaultType === 'purchase' ? 'purchase' : defaultType;
     this.formOut = {
       date: new Date().toISOString().slice(0, 10),
       type: defaultType,
-      expenseCategory: defaultType === 'purchase' ? 'Supplier Payment' : '',
+      expenseCategory: defaultType === 'purchase' ? 'Supplier Payment' : (defaultType === 'employee_loan' ? 'Employee Loan' : ''),
       amount: 0,
       paymentMethod: 'cash',
       vendorId: '',
       vendorBillId: '',
       billId: '',
+      employeeId: '',
       shareholderId: '',
       recipientName: '',
       receivedByName: '',
@@ -425,21 +443,37 @@ export class CashFlowComponent implements OnInit {
     this.showOutModal.set(true);
   }
 
+  openEmployeeLoanOutModal(employeeId?: string) {
+    this.selectedLoanAccount.set(null);
+    this.openOutModal('employee_loan', false);
+    if (employeeId) {
+      this.onOutEmployeeChange(employeeId);
+    }
+  }
+
+  openEmployeeLoanInModal(employeeId?: string) {
+    this.selectedLoanAccount.set(null);
+    this.openInModal('employee_loan_return', employeeId || '');
+  }
+
   openEditOutModal(item: any) {
     if (!item?._id) return;
     this.closeDetailModal();
 
-    const salesOutTypes = new Set(['purchase', 'transport', 'sales_return', 'commission', 'fitting_charge', 'petty_box', 'others', 'withdraw_profit']);
+    const salesOutTypes = new Set(['purchase', 'transport', 'sales_return', 'commission', 'fitting_charge', 'petty_box', 'employee_loan', 'others', 'withdraw_profit']);
     const isOffice = !salesOutTypes.has(item.type);
     this.isOfficeExpenseModal.set(isOffice);
 
     const vBillId = item.vendorBillId?._id || item.vendorBillId || '';
     const bId = item.billId?._id || item.billId || '';
     const vId = item.vendorId?._id || item.vendorId || '';
+    const eId = this.getEmployeeObjectId(item.employeeId);
 
     this.editingOutId.set(item._id);
     this.editingOutOriginalAmount = Number(item.amount) || 0;
     this.editingOutOriginalVendorBillId = vBillId;
+    this.editingOutOriginalType = item.type || '';
+    this.editingOutOriginalEmployeeId = eId;
     this.submittingOut.set(false);
 
     this.formOut = {
@@ -451,6 +485,7 @@ export class CashFlowComponent implements OnInit {
       vendorId: vId,
       vendorBillId: vBillId,
       billId: bId,
+      employeeId: eId,
       shareholderId: item.shareholderId?._id || item.shareholderId || '',
       recipientName: item.recipientName || '',
       receivedByName: item.receivedByName || '',
@@ -550,12 +585,33 @@ export class CashFlowComponent implements OnInit {
     this.showDeleteConfirm.set(false);
   }
 
+  get detailDeleteBlocked(): boolean {
+    const item = this.selectedDetailItem();
+    const type = this.detailModalType();
+    if (!item || type !== 'out' || item.type !== 'employee_loan') return false;
+    const empId = this.getEmployeeObjectId(item.employeeId);
+    if (!empId) return false;
+    const afterState = this.getEmployeeLoanSummary(empId, { excludeCashOutId: item._id });
+    return afterState.totalGiven < afterState.totalReturned - 0.001;
+  }
+
+  get detailDeleteBlockedMessage(): string {
+    const item = this.selectedDetailItem();
+    if (!item) return '';
+    const empId = this.getEmployeeObjectId(item.employeeId);
+    const afterState = this.getEmployeeLoanSummary(empId, { excludeCashOutId: item._id });
+    return `৳${afterState.totalReturned.toLocaleString()} in loan repayments have already been recorded for "${item.employeeId?.name || 'this employee'}". Please delete the connected loan repayment Cash-In receipt(s) first before deleting this loan disbursement.`;
+  }
+
   get detailDeleteReminders(): string[] {
     const item = this.selectedDetailItem();
     const type = this.detailModalType();
     if (!item || !type) return [];
     const reminders: string[] = [];
     if (type === 'in') {
+      if (item.type === 'employee_loan_return') {
+        reminders.push(`Connected to Employee Loan ledger for "${item.employeeId?.name || 'Employee'}". Deleting this repayment will increase their outstanding loan balance by ৳${Number(item.amount || 0).toLocaleString()}.`);
+      }
       if (item.billId?.billNumber || item.billNumber) {
         reminders.push(`Connected to Master Bill #${item.billId?.billNumber || item.billNumber}. Deleting this receipt will recalculate the bill's received & due totals.`);
       }
@@ -563,6 +619,9 @@ export class CashFlowComponent implements OnInit {
         reminders.push(`Customer ledger balance for "${item.customerId?.name || item.customerName}" will be updated automatically.`);
       }
     } else {
+      if (item.type === 'employee_loan') {
+        reminders.push(`Connected to Employee Loan ledger for "${item.employeeId?.name || 'Employee'}". Deleting this disbursement will recalculate their loan balance.`);
+      }
       if (item.billId?.billNumber) {
         reminders.push(`Connected to Master Bill #${item.billId.billNumber}. Project cost & cash-out totals will be recalculated.`);
       }
@@ -574,6 +633,324 @@ export class CashFlowComponent implements OnInit {
       }
     }
     return reminders;
+  }
+
+  // -------------------------------------------------------------
+  // Employee Loan Helpers & Computed Ledger
+  // -------------------------------------------------------------
+
+  getEmployeeObjectId(emp: any): string {
+    if (!emp) return '';
+    if (typeof emp === 'string') return emp;
+    return String(emp._id || emp.id || '');
+  }
+
+  getEmployeeLoanSummary(
+    employeeId: string,
+    opts?: { excludeCashOutId?: string; excludeCashInId?: string }
+  ): { totalGiven: number; totalReturned: number; outstanding: number } {
+    if (!employeeId) return { totalGiven: 0, totalReturned: 0, outstanding: 0 };
+    const totalGiven = this.cashOutList()
+      .filter((c: any) => {
+        if (opts?.excludeCashOutId && c._id === opts.excludeCashOutId) return false;
+        return c.type === 'employee_loan' && this.getEmployeeObjectId(c.employeeId) === employeeId;
+      })
+      .reduce((acc, c: any) => acc + (Number(c.amount) || 0), 0);
+    const totalReturned = this.cashInList()
+      .filter((c: any) => {
+        if (opts?.excludeCashInId && c._id === opts.excludeCashInId) return false;
+        return c.type === 'employee_loan_return' && this.getEmployeeObjectId(c.employeeId) === employeeId;
+      })
+      .reduce((acc, c: any) => acc + (Number(c.amount) || 0), 0);
+    const g = Number(totalGiven.toFixed(2));
+    const r = Number(totalReturned.toFixed(2));
+    return {
+      totalGiven: g,
+      totalReturned: r,
+      outstanding: Math.max(0, Number((g - r).toFixed(2))),
+    };
+  }
+
+  get selectedOutLoanSummary() {
+    if (this.formOut.type !== 'employee_loan' || !this.formOut.employeeId) return null;
+    return this.getEmployeeLoanSummary(this.formOut.employeeId, {
+      excludeCashOutId: this.editingOutId() || undefined,
+    });
+  }
+
+  get isOutLoanEditReductionBlocked(): boolean {
+    const editId = this.editingOutId();
+    if (!editId || this.editingOutOriginalType !== 'employee_loan' || !this.editingOutOriginalEmployeeId) {
+      return false;
+    }
+    const baseState = this.getEmployeeLoanSummary(this.editingOutOriginalEmployeeId, {
+      excludeCashOutId: editId,
+    });
+    const stillSameEmpLoan =
+      this.formOut.type === 'employee_loan' && this.formOut.employeeId === this.editingOutOriginalEmployeeId;
+    const nextContribution = stillSameEmpLoan ? Math.max(0, Number(this.formOut.amount) || 0) : 0;
+    return baseState.totalGiven + nextContribution < baseState.totalReturned - 0.001;
+  }
+
+  get selectedInLoanSummary() {
+    if (this.formIn.type !== 'employee_loan_return' || !this.formIn.employeeId) return null;
+    return this.getEmployeeLoanSummary(this.formIn.employeeId);
+  }
+
+  get isLoanRepaymentExceedingDue(): boolean {
+    const s = this.selectedInLoanSummary;
+    if (!s) return false;
+    if (s.outstanding <= 0) return true;
+    return Number(this.formIn.amount || 0) > s.outstanding;
+  }
+
+  get employeesWithLoanDue(): Array<{ id: string; name: string; employeeId: string; designation: string; outstanding: number }> {
+    const ids = new Set<string>();
+    this.cashOutList().forEach((c: any) => {
+      if (c.type === 'employee_loan') {
+        const id = this.getEmployeeObjectId(c.employeeId);
+        if (id) ids.add(id);
+      }
+    });
+    this.employees().forEach((e: any) => {
+      const id = this.getEmployeeObjectId(e);
+      if (id) ids.add(id);
+    });
+
+    const list: Array<{ id: string; name: string; employeeId: string; designation: string; outstanding: number }> = [];
+    ids.forEach((id) => {
+      const empObj =
+        this.employees().find((e: any) => this.getEmployeeObjectId(e) === id) ||
+        this.cashOutList().find((c: any) => this.getEmployeeObjectId(c.employeeId) === id)?.employeeId;
+      const summary = this.getEmployeeLoanSummary(id);
+      if (summary.outstanding > 0 || summary.totalGiven > 0) {
+        list.push({
+          id,
+          name: empObj?.name || 'Employee',
+          employeeId: empObj?.employeeId || '',
+          designation: empObj?.designation || empObj?.role || '',
+          outstanding: summary.outstanding,
+        });
+      }
+    });
+    return list.sort((a, b) => b.outstanding - a.outstanding || a.name.localeCompare(b.name));
+  }
+
+  get employeeLoanLedger(): Array<{
+    employeeId: string;
+    empCode: string;
+    name: string;
+    designation: string;
+    phone: string;
+    totalGiven: number;
+    totalReturned: number;
+    outstandingBalance: number;
+    status: 'Settled' | 'Partial' | 'Active';
+    lastDate: string;
+    transactions: Array<{
+      _id: string;
+      direction: 'out' | 'in';
+      refNumber: string;
+      date: string;
+      amount: number;
+      paymentMethod: string;
+      receivedByName: string;
+      notes: string;
+      raw: any;
+    }>;
+  }> {
+    const map = new Map<string, any>();
+
+    const ensureBucket = (empDoc: any) => {
+      const id = this.getEmployeeObjectId(empDoc);
+      if (!id) return null;
+      if (!map.has(id)) {
+        const catalogEmp = this.employees().find((e: any) => this.getEmployeeObjectId(e) === id);
+        const src = (typeof empDoc === 'object' && empDoc) ? empDoc : catalogEmp;
+        map.set(id, {
+          employeeId: id,
+          empCode: src?.employeeId || catalogEmp?.employeeId || '',
+          name: src?.name || catalogEmp?.name || 'Employee',
+          designation: src?.designation || catalogEmp?.designation || catalogEmp?.role || 'Staff',
+          phone: src?.phone || catalogEmp?.phone || '',
+          totalGiven: 0,
+          totalReturned: 0,
+          outstandingBalance: 0,
+          status: 'Settled' as 'Settled' | 'Partial' | 'Active',
+          lastDate: '',
+          transactions: [],
+        });
+      }
+      return map.get(id);
+    };
+
+    for (const c of this.cashOutList() as any[]) {
+      if (c.type !== 'employee_loan') continue;
+      const b = ensureBucket(c.employeeId);
+      if (!b) continue;
+      const amt = Number(c.amount) || 0;
+      b.totalGiven = Number((b.totalGiven + amt).toFixed(2));
+      if (!b.lastDate || new Date(c.date) > new Date(b.lastDate)) {
+        b.lastDate = c.date;
+      }
+      b.transactions.push({
+        _id: c._id,
+        direction: 'out',
+        refNumber: c.voucherNumber,
+        date: c.date,
+        amount: amt,
+        paymentMethod: c.paymentMethod || 'cash',
+        receivedByName: c.receivedByName || '—',
+        notes: c.notes || '',
+        raw: c,
+      });
+    }
+
+    for (const c of this.cashInList() as any[]) {
+      if (c.type !== 'employee_loan_return') continue;
+      const b = ensureBucket(c.employeeId);
+      if (!b) continue;
+      const amt = Number(c.amount) || 0;
+      b.totalReturned = Number((b.totalReturned + amt).toFixed(2));
+      if (!b.lastDate || new Date(c.date) > new Date(b.lastDate)) {
+        b.lastDate = c.date;
+      }
+      b.transactions.push({
+        _id: c._id,
+        direction: 'in',
+        refNumber: c.receiptNumber,
+        date: c.date,
+        amount: amt,
+        paymentMethod: c.paymentMethod || 'cash',
+        receivedByName: c.receivedByName || c.receivedBy?.name || '—',
+        notes: c.notes || '',
+        raw: c,
+      });
+    }
+
+    let result = Array.from(map.values()).map((entry) => {
+      const out = Math.max(0, Number((entry.totalGiven - entry.totalReturned).toFixed(2)));
+      entry.outstandingBalance = out;
+      entry.status = out <= 0 ? 'Settled' : (entry.totalReturned > 0 ? 'Partial' : 'Active');
+      entry.transactions.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      return entry;
+    });
+
+    const q = (this.employeeLoanSearch || '').trim().toLowerCase();
+    if (q) {
+      result = result.filter(
+        (e) =>
+          e.name.toLowerCase().includes(q) ||
+          e.empCode.toLowerCase().includes(q) ||
+          e.designation.toLowerCase().includes(q)
+      );
+    }
+
+    return result.sort((a, b) => {
+      if (b.outstandingBalance !== a.outstandingBalance) {
+        return b.outstandingBalance - a.outstandingBalance;
+      }
+      return new Date(b.lastDate || 0).getTime() - new Date(a.lastDate || 0).getTime();
+    });
+  }
+
+  get totalEmployeeLoanGiven(): number {
+    return Number(
+      this.cashOutList()
+        .filter((c: any) => c.type === 'employee_loan')
+        .reduce((acc, c: any) => acc + (Number(c.amount) || 0), 0)
+        .toFixed(2)
+    );
+  }
+
+  get totalEmployeeLoanReturned(): number {
+    return Number(
+      this.cashInList()
+        .filter((c: any) => c.type === 'employee_loan_return')
+        .reduce((acc, c: any) => acc + (Number(c.amount) || 0), 0)
+        .toFixed(2)
+    );
+  }
+
+  get totalEmployeeLoanOutstanding(): number {
+    return Math.max(0, Number((this.totalEmployeeLoanGiven - this.totalEmployeeLoanReturned).toFixed(2)));
+  }
+
+  openLoanAccountDetail(acc: any) {
+    this.selectedLoanAccount.set(acc);
+  }
+
+  closeLoanAccountDetail() {
+    this.selectedLoanAccount.set(null);
+  }
+
+  openLoanTransactionDetail(tx: any) {
+    if (!tx?.raw) return;
+    this.selectedLoanAccount.set(null);
+    if (tx.direction === 'out') {
+      this.openCashOutDetail(tx.raw);
+    } else {
+      this.openCashInDetail(tx.raw);
+    }
+  }
+
+  onInTypeChange(type: string) {
+    this.formIn.type = type;
+    if (type === 'employee_loan_return') {
+      this.clearBillSelection();
+      this.formIn.customerId = '';
+    } else {
+      this.formIn.employeeId = '';
+    }
+  }
+
+  onInEmployeeChange(empId: string) {
+    this.formIn.employeeId = empId;
+    if (empId) {
+      const summary = this.getEmployeeLoanSummary(empId);
+      if (summary.outstanding > 0) {
+        this.formIn.amount = summary.outstanding;
+      } else {
+        this.formIn.amount = 0;
+      }
+    }
+  }
+
+  onOutEmployeeChange(empId: string) {
+    this.formOut.employeeId = empId;
+    const emp = this.employees().find((e: any) => this.getEmployeeObjectId(e) === empId);
+    if (emp) {
+      this.formOut.receivedByName = emp.name || '';
+      if (emp.phone) {
+        this.formOut.receivedByPhone = emp.phone;
+      }
+    }
+  }
+
+  setCashOutModalTab(mode: 'general' | 'employee_loan') {
+    if (mode === 'employee_loan') {
+      this.clearOutBill();
+      this.clearOutVendorBill();
+      this.selectedOutTypeKey = 'employee_loan';
+      this.formOut.type = 'employee_loan';
+      this.formOut.expenseCategory = 'Employee Loan';
+    } else {
+      this.formOut.employeeId = '';
+      this.selectedOutTypeKey = 'purchase';
+      this.formOut.type = 'purchase';
+      this.formOut.expenseCategory = 'Supplier Payment';
+    }
+  }
+
+  formatCashInType(type: string): string {
+    const map: Record<string, string> = {
+      customer_payment: 'Customer Payment',
+      employee_loan_return: 'Employee Loan Return',
+      investment: 'Investment',
+      patty_return: 'Petty Cash Return',
+      others: 'Other Receipt',
+    };
+    return map[type] || String(type || 'Receipt').replace(/_/g, ' ');
   }
 
   openDeleteDetailWarning() {
@@ -635,6 +1012,7 @@ export class CashFlowComponent implements OnInit {
       showroom_expense: 'Showroom Supplies',
       vat: 'VAT & Taxes',
       petty_cash: 'Petty Cash Top-up',
+      employee_loan: 'Employee Loan',
       others: 'Other Expenses',
     };
     if (map[type]) return map[type];
@@ -844,6 +1222,14 @@ export class CashFlowComponent implements OnInit {
     this.selectedOutTypeKey = opt.key;
     this.formOut.type = opt.type;
     this.formOut.expenseCategory = opt.chargeName;
+    if (opt.type === 'employee_loan') {
+      this.clearOutBill();
+      this.clearOutVendorBill();
+      return;
+    }
+    if (opt.type !== 'employee_loan') {
+      this.formOut.employeeId = '';
+    }
     if (opt.type !== 'purchase') {
       this.clearOutVendorBill();
       if (!this.editingOutId()) {
@@ -996,6 +1382,25 @@ export class CashFlowComponent implements OnInit {
       return;
     }
 
+    if (this.formIn.type === 'employee_loan_return') {
+      if (!this.formIn.employeeId) {
+        this.toastr.warning('Please select an employee for loan repayment', 'Warning');
+        return;
+      }
+      const loanState = this.getEmployeeLoanSummary(this.formIn.employeeId);
+      if (loanState.outstanding <= 0) {
+        this.toastr.warning('Selected employee has no outstanding loan balance.', 'No Loan Due');
+        return;
+      }
+      if (Number(this.formIn.amount) > loanState.outstanding) {
+        this.toastr.warning(
+          `Loan repayment (৳${Number(this.formIn.amount).toLocaleString()}) exceeds outstanding loan due (৳${loanState.outstanding.toLocaleString()}).`,
+          'Exceeds Loan Due'
+        );
+        return;
+      }
+    }
+
     if (!this.formIn.amount || this.formIn.amount <= 0) {
       this.toastr.warning('Please enter a valid receipt amount', 'Warning');
       return;
@@ -1030,10 +1435,16 @@ export class CashFlowComponent implements OnInit {
       if (mfsDetails) extraNotes = `[MFS: ${mfsDetails}] ${extraNotes}`;
     }
 
-    const payload = {
+    const payload: any = {
       ...this.formIn,
       notes: extraNotes.trim(),
     };
+    if (payload.type === 'employee_loan_return') {
+      delete payload.billId;
+      delete payload.customerId;
+    } else {
+      delete payload.employeeId;
+    }
 
     this.submittingIn.set(true);
     this.commercialService.recordCashIn(payload).subscribe({
@@ -1056,6 +1467,24 @@ export class CashFlowComponent implements OnInit {
 
     if (!this.formOut.amount || Number(this.formOut.amount) <= 0) {
       this.toastr.warning('Enter a valid disbursement amount', 'Warning');
+      return;
+    }
+
+    if (this.formOut.type === 'employee_loan') {
+      if (!this.formOut.employeeId) {
+        this.toastr.warning('Please select an employee for the loan', 'Warning');
+        return;
+      }
+      this.formOut.expenseCategory = 'Employee Loan';
+    }
+
+    if (this.isOutLoanEditReductionBlocked) {
+      const empId = this.editingOutOriginalEmployeeId;
+      const base = this.getEmployeeLoanSummary(empId, { excludeCashOutId: this.editingOutId() || undefined });
+      this.toastr.error(
+        `Cannot reduce or unlink this loan because ৳${base.totalReturned.toLocaleString()} in repayments are already recorded for this employee.`,
+        'Repayments Connected'
+      );
       return;
     }
 
@@ -1108,12 +1537,17 @@ export class CashFlowComponent implements OnInit {
       }
     }
 
-    const payload = {
+    const payload: any = {
       ...this.formOut,
       expenseCategory: (this.formOut.expenseCategory || '').trim(),
       receivedByName: (this.formOut.receivedByName || '').trim(),
       receivedByPhone: (this.formOut.receivedByPhone || '').trim(),
     };
+    if (payload.type === 'employee_loan') {
+      delete payload.billId;
+      delete payload.vendorId;
+      delete payload.vendorBillId;
+    }
 
     const editingId = this.editingOutId();
     this.submittingOut.set(true);
@@ -1157,8 +1591,8 @@ export class CashFlowComponent implements OnInit {
     }
     const rows = list.map((c: any) => [
       c.date ? new Date(c.date).toISOString().slice(0, 10) : '—',
-      c.billId?.billNumber || c.billNumber || '—',
-      c.customerId?.name || c.customerName || 'Customer',
+      c.type === 'employee_loan_return' ? 'Employee Loan' : (c.billId?.billNumber || c.billNumber || '—'),
+      c.customerId?.name || c.employeeId?.name || c.customerName || 'Customer',
       c.amount || 0,
       (c.paymentMethod || 'cash').toUpperCase(),
       c.bankName || c.mfsProvider || '—',
@@ -1183,8 +1617,8 @@ export class CashFlowComponent implements OnInit {
     }
     const rows = list.map((c: any) => [
       c.date ? new Date(c.date).toISOString().slice(0, 10) : '—',
-      c.billId?.billNumber || c.billNumber || '—',
-      c.customerId?.name || c.customerName || 'Customer',
+      c.type === 'employee_loan_return' ? 'Employee Loan' : (c.billId?.billNumber || c.billNumber || '—'),
+      c.customerId?.name || c.employeeId?.name || c.customerName || 'Customer',
       (c.amount || 0).toLocaleString(),
       (c.paymentMethod || 'cash').toUpperCase(),
       c.transactionRef || c.chequeNumber || '—',
@@ -1209,7 +1643,7 @@ export class CashFlowComponent implements OnInit {
     const rows = list.map((c: any) => [
       c.date ? new Date(c.date).toISOString().slice(0, 10) : '—',
       c.expenseCategory || c.type || 'Operational',
-      c.vendorId?.name || c.vendorName || c.recipientName || '—',
+      c.vendorId?.name || c.employeeId?.name || c.shareholderId?.name || c.vendorName || c.recipientName || '—',
       c.receivedByName ? `${c.receivedByName}${c.receivedByPhone ? ' (' + c.receivedByPhone + ')' : ''}` : '—',
       c.amount || 0,
       (c.paymentMethod || 'cash').toUpperCase(),
@@ -1236,7 +1670,7 @@ export class CashFlowComponent implements OnInit {
     const rows = list.map((c: any) => [
       c.date ? new Date(c.date).toISOString().slice(0, 10) : '—',
       c.expenseCategory || c.type || 'Expense',
-      c.vendorId?.name || c.vendorName || c.recipientName || '—',
+      c.vendorId?.name || c.employeeId?.name || c.shareholderId?.name || c.vendorName || c.recipientName || '—',
       c.receivedByName ? `${c.receivedByName}${c.receivedByPhone ? ' / ' + c.receivedByPhone : ''}` : '—',
       (c.amount || 0).toLocaleString(),
       (c.paymentMethod || 'cash').toUpperCase(),

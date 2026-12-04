@@ -69,9 +69,10 @@ export interface CashInRecord {
   _id: string;
   receiptNumber: string;
   date: string;
-  type: 'customer_payment' | 'investment' | 'patty_return' | 'others';
+  type: 'customer_payment' | 'investment' | 'patty_return' | 'employee_loan_return' | 'others';
   customerId?: any;
   billId?: any;
+  employeeId?: any;
   amount: number;
   paymentMethod: string;
   receivedBy?: any;
@@ -229,6 +230,10 @@ export class CommercialService {
 
   deleteCashOut(id: string): Observable<any> {
     return this.http.delete<any>(`${this.baseUrl}/cash-flow/out/${id}`);
+  }
+
+  getEmployeeLoans(params?: any): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/cash-flow/employee-loans`, { params });
   }
 
   // ---------------- Shareholder Wallets & Profit ----------------

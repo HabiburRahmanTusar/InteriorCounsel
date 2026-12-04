@@ -23,6 +23,7 @@ const CASH_OUT_TYPES = [
   'wasa_bill',         // Water / WASA bill
   'vat',               // VAT & Tax
   'petty_cash',        // Top-up for petty cash float
+  'employee_loan',     // Employee loan / staff advance disbursement
   'salary',            // Employee monthly salary payout
   'withdraw_profit',   // Owner / Shareholder profit withdrawal
   'others',

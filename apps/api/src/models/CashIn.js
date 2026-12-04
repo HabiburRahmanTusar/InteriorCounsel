@@ -6,11 +6,12 @@ const cashInSchema = new mongoose.Schema(
     date: { type: Date, default: Date.now },
     type: {
       type: String,
-      enum: ['customer_payment', 'investment', 'patty_return', 'others'],
+      enum: ['customer_payment', 'investment', 'patty_return', 'employee_loan_return', 'others'],
       default: 'customer_payment',
     },
     customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer' }, // Optional if investment or petty return
     billId: { type: mongoose.Schema.Types.ObjectId, ref: 'Bill' }, // Linked Project Bill
+    employeeId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // For employee_loan_return
     pettyCashId: { type: mongoose.Schema.Types.ObjectId, ref: 'PettyCash' }, // For patty_return
     amount: { type: Number, required: true, min: 0.01 },
     paymentMethod: {
@@ -33,5 +34,6 @@ const cashInSchema = new mongoose.Schema(
 
 cashInSchema.index({ customerId: 1, date: -1 });
 cashInSchema.index({ billId: 1 });
+cashInSchema.index({ employeeId: 1, date: -1 });
 
 module.exports = mongoose.model('CashIn', cashInSchema);

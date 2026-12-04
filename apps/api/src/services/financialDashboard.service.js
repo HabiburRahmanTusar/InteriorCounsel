@@ -85,7 +85,7 @@ exports.getDashboardSummary = async ({ period = 'this_month' }) => {
   // Operating Expenses Breakdown (Office Expenses deducted from Profit)
   const expenseByCategory = {};
   for (const exp of periodCashOut) {
-    if (['purchase', 'fitting_charge', 'transport', 'commission', 'petty_box', 'sales_return', 'withdraw_profit'].includes(exp.type)) continue;
+    if (['purchase', 'fitting_charge', 'transport', 'commission', 'petty_box', 'sales_return', 'withdraw_profit', 'employee_loan'].includes(exp.type)) continue;
     expenseByCategory[exp.type] = (expenseByCategory[exp.type] || 0) + exp.amount;
   }
 
@@ -106,6 +106,15 @@ exports.getDashboardSummary = async ({ period = 'this_month' }) => {
   const totalCashDisbursedAllTime = allTimeCashOut.reduce((acc, c) => acc + c.amount, 0);
   const netLiquidBalance = Number((totalCashCollectedAllTime - totalCashDisbursedAllTime).toFixed(2));
 
+  // Employee Loan Receivables
+  const totalEmployeeLoanGiven = allTimeCashOut
+    .filter((c) => c.type === 'employee_loan')
+    .reduce((acc, c) => acc + (c.amount || 0), 0);
+  const totalEmployeeLoanReturned = allTimeCashIn
+    .filter((c) => c.type === 'employee_loan_return')
+    .reduce((acc, c) => acc + (c.amount || 0), 0);
+  const totalEmployeeLoanReceivables = Math.max(0, Number((totalEmployeeLoanGiven - totalEmployeeLoanReturned).toFixed(2)));
+
   return {
     period,
     range: { start, end },
@@ -113,6 +122,7 @@ exports.getDashboardSummary = async ({ period = 'this_month' }) => {
       totalBilledSales: Number(totalBilledSales.toFixed(2)),
       totalCashCollected: Number(totalCashIn.toFixed(2)),
       totalCustomerReceivables: Number(totalCustomerReceivables.toFixed(2)),
+      totalEmployeeLoanReceivables,
     },
     directCosts: {
       materialPurchases: Number(materialPurchases.toFixed(2)),

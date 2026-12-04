@@ -1,18 +1,17 @@
 <div class="p-6 max-w-[1400px] mx-auto space-y-6">
   <!-- Header & KPI Cards -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Cash Flow & Disbursements</h1>
       <p class="text-sm text-slate-500">Track client cash-in collections, vendor material payouts, showroom expenses, and owner drawings.</p>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
-
-      <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5">
         <button
           (click)="activeTab() === 'in' ? exportCashInExcel() : exportCashOutExcel()"
           type="button"
           title="Download Excel Spreadsheet (.xlsx)"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-xs transition shadow-sm cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-xs whitespace-nowrap transition shadow-xs cursor-pointer"
         >
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -24,7 +23,7 @@
           (click)="activeTab() === 'in' ? exportCashInPdf() : exportCashOutPdf()"
           type="button"
           title="Download Official PDF (.pdf)"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-600/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 font-bold text-xs transition shadow-sm cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-600/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 font-bold text-xs whitespace-nowrap transition shadow-xs cursor-pointer"
         >
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -33,25 +32,32 @@
         </button>
       </div>
 
-      <button
-        (click)="openInModal()"
-        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer"
-      >
-        <span>+ Record Cash In</span>
-      </button>
-      <button
-        (click)="openOutModal('operating_expense', true)"
-        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer"
-      >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-        <span>+ Record Office Expense</span>
-      </button>
-      <button
-        (click)="openOutModal('purchase', false)"
-        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer"
-      >
-        <span>- Record Cash Out</span>
-      </button>
+      <span class="hidden sm:block h-6 w-px bg-slate-200 mx-0.5"></span>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          (click)="openInModal()"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap shadow-xs transition cursor-pointer"
+        >
+          <span>+ Record Cash In</span>
+        </button>
+        <button
+          (click)="openOutModal('operating_expense', true)"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs whitespace-nowrap shadow-xs transition cursor-pointer"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+          <span>+ Record Office Expense</span>
+        </button>
+        <button
+          (click)="openOutModal('purchase', false)"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs whitespace-nowrap shadow-xs transition cursor-pointer"
+        >
+          <span>- Record Cash Out</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -110,9 +116,22 @@
       (click)="activeTab.set('out')"
       [class.border-rose-600]="activeTab() === 'out'"
       [class.text-rose-600]="activeTab() === 'out'"
-      class="pb-3 px-2 border-b-2 font-bold text-sm tracking-tight transition"
+      class="pb-3 px-2 border-b-2 font-bold text-sm tracking-tight transition cursor-pointer"
     >
       Cash Out (Disbursements) ({{ cashOutList().length }})
+    </button>
+    <button
+      (click)="activeTab.set('loans')"
+      [class.border-amber-500]="activeTab() === 'loans'"
+      [class.text-amber-600 dark:text-amber-400]="activeTab() === 'loans'"
+      class="pb-3 px-2 border-b-2 font-bold text-sm tracking-tight transition cursor-pointer inline-flex items-center gap-1.5"
+    >
+      <span>Employee Loans</span>
+      @if (totalEmployeeLoanOutstanding > 0) {
+        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+          Due: ৳{{ totalEmployeeLoanOutstanding | number:'1.0-0' }}
+        </span>
+      }
     </button>
   </div>
 
@@ -187,10 +206,21 @@
               >
                 <td class="px-5 py-4 font-semibold text-emerald-600">{{ item.receiptNumber }}</td>
                 <td class="px-5 py-4">{{ item.date | date:'dd MMM yyyy' }}</td>
-                <td class="px-5 py-4 capitalize font-medium">{{ item.type.replace('_', ' ') }}</td>
-                <td class="px-5 py-4 font-semibold text-slate-800">{{ item.customerId?.name || '—' }}</td>
+                <td class="px-5 py-4 font-medium">{{ formatCashInType(item.type) }}</td>
+                <td class="px-5 py-4 font-semibold text-slate-800">
+                  @if (item.type === 'employee_loan_return') {
+                    <div>{{ item.employeeId?.name || 'Employee' }}</div>
+                    <span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">Employee Repayment</span>
+                  } @else {
+                    {{ item.customerId?.name || '—' }}
+                  }
+                </td>
                 <td class="px-5 py-4">
-                  @if (item.billId?.billNumber) {
+                  @if (item.type === 'employee_loan_return') {
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                      Employee Loan {{ item.employeeId?.employeeId ? '(' + item.employeeId.employeeId + ')' : '' }}
+                    </span>
+                  } @else if (item.billId?.billNumber) {
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
                       {{ item.billId?.billNumber }}
                     </span>
@@ -212,7 +242,7 @@
           </tbody>
         </table>
       </div>
-    } @else {
+    } @else if (activeTab() === 'out') {
       <div class="p-3.5 bg-slate-50/70 border-b border-slate-100 space-y-2">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
           <div>
@@ -340,6 +370,128 @@
           </tbody>
         </table>
       </div>
+    } @else {
+      <!-- Employee Loans Tab -->
+      <div class="p-4 bg-slate-50/70 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <div class="px-3 py-2 rounded-xl bg-white border border-slate-200">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Total Loan Given</span>
+            <span class="font-extrabold text-rose-600 text-sm">৳{{ totalEmployeeLoanGiven | number:'1.2-2' }}</span>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-white border border-slate-200">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Total Recovered</span>
+            <span class="font-extrabold text-emerald-600 text-sm">৳{{ totalEmployeeLoanReturned | number:'1.2-2' }}</span>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
+            <span class="text-[10px] font-bold uppercase text-amber-700 block">Outstanding Due</span>
+            <span class="font-extrabold text-amber-800 text-sm">৳{{ totalEmployeeLoanOutstanding | number:'1.2-2' }}</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            [(ngModel)]="employeeLoanSearch"
+            placeholder="Search employee name or ID..."
+            class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 min-w-[200px]"
+          />
+          <button
+            type="button"
+            (click)="openEmployeeLoanOutModal()"
+            class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition cursor-pointer"
+          >
+            - Give Loan (Cash Out)
+          </button>
+          <button
+            type="button"
+            (click)="openEmployeeLoanInModal()"
+            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer"
+          >
+            + Collect Loan (Cash In)
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-slate-600">
+          <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500 border-b border-slate-200">
+            <tr>
+              <th class="px-5 py-3.5">Employee</th>
+              <th class="px-5 py-3.5">Designation</th>
+              <th class="px-5 py-3.5 text-right">Total Loan Given</th>
+              <th class="px-5 py-3.5 text-right">Total Returned</th>
+              <th class="px-5 py-3.5 text-right">Outstanding Balance</th>
+              <th class="px-5 py-3.5 text-center">Status</th>
+              <th class="px-5 py-3.5">Last Activity</th>
+              <th class="px-5 py-3.5 text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (acc of employeeLoanLedger; track acc.employeeId) {
+              <tr
+                (click)="openLoanAccountDetail(acc)"
+                class="hover:bg-amber-50/40 transition cursor-pointer"
+                title="Click to view employee loan history"
+              >
+                <td class="px-5 py-4">
+                  <div class="font-bold text-slate-900">{{ acc.name }}</div>
+                  @if (acc.empCode) {
+                    <div class="text-[11px] font-mono text-slate-400">{{ acc.empCode }}</div>
+                  }
+                </td>
+                <td class="px-5 py-4 text-xs font-medium text-slate-600">{{ acc.designation }}</td>
+                <td class="px-5 py-4 text-right font-semibold text-rose-600">৳{{ acc.totalGiven | number:'1.2-2' }}</td>
+                <td class="px-5 py-4 text-right font-semibold text-emerald-600">৳{{ acc.totalReturned | number:'1.2-2' }}</td>
+                <td class="px-5 py-4 text-right font-extrabold" [class.text-amber-700]="acc.outstandingBalance > 0" [class.text-slate-400]="acc.outstandingBalance <= 0">
+                  ৳{{ acc.outstandingBalance | number:'1.2-2' }}
+                </td>
+                <td class="px-5 py-4 text-center">
+                  <span
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+                    [class.bg-emerald-50]="acc.status === 'Settled'"
+                    [class.text-emerald-700]="acc.status === 'Settled'"
+                    [class.bg-amber-50]="acc.status === 'Partial'"
+                    [class.text-amber-800]="acc.status === 'Partial'"
+                    [class.bg-rose-50]="acc.status === 'Active'"
+                    [class.text-rose-700]="acc.status === 'Active'"
+                  >
+                    {{ acc.status }}
+                  </span>
+                </td>
+                <td class="px-5 py-4 text-xs text-slate-500">
+                  {{ acc.lastDate ? (acc.lastDate | date:'dd MMM yyyy') : '—' }}
+                </td>
+                <td class="px-5 py-4 text-center whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      (click)="$event.stopPropagation(); openEmployeeLoanOutModal(acc.employeeId)"
+                      class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[11px] transition cursor-pointer"
+                    >
+                      + Loan
+                    </button>
+                    @if (acc.outstandingBalance > 0) {
+                      <button
+                        type="button"
+                        (click)="$event.stopPropagation(); openEmployeeLoanInModal(acc.employeeId)"
+                        class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px] transition cursor-pointer"
+                      >
+                        Collect
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="px-5 py-10 text-center text-xs text-slate-400 italic">
+                  No employee loan disbursements or repayments recorded yet.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   </div>
 
@@ -356,6 +508,41 @@
         </div>
 
         <div class="space-y-4 text-sm">
+          <!-- Receipt Type Toggle -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              Receipt Purpose / Type <span class="text-rose-500">*</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="onInTypeChange('customer_payment')"
+                class="px-3 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer"
+                [class.bg-emerald-600]="formIn.type === 'customer_payment'"
+                [class.text-white]="formIn.type === 'customer_payment'"
+                [class.border-emerald-600]="formIn.type === 'customer_payment'"
+                [class.bg-white]="formIn.type !== 'customer_payment'"
+                [class.text-slate-600]="formIn.type !== 'customer_payment'"
+                [class.border-slate-200]="formIn.type !== 'customer_payment'"
+              >
+                Customer Bill Payment
+              </button>
+              <button
+                type="button"
+                (click)="onInTypeChange('employee_loan_return')"
+                class="px-3 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer"
+                [class.bg-amber-500]="formIn.type === 'employee_loan_return'"
+                [class.text-slate-950]="formIn.type === 'employee_loan_return'"
+                [class.border-amber-500]="formIn.type === 'employee_loan_return'"
+                [class.bg-white]="formIn.type !== 'employee_loan_return'"
+                [class.text-slate-600]="formIn.type !== 'employee_loan_return'"
+                [class.border-slate-200]="formIn.type !== 'employee_loan_return'"
+              >
+                Employee Loan Return
+              </button>
+            </div>
+          </div>
+
           <!-- 1. DATE SELECT -->
           <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
@@ -369,8 +556,52 @@
             />
           </div>
 
-          <!-- 2. BILL NUMBER ENTRY & SELECTION -->
-          <div>
+          @if (formIn.type === 'employee_loan_return') {
+            <!-- EMPLOYEE LOAN REPAYMENT SELECTOR -->
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Select Employee (Borrower) <span class="text-rose-500">*</span>
+                </label>
+                <select
+                  [ngModel]="formIn.employeeId"
+                  (ngModelChange)="onInEmployeeChange($event)"
+                  class="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  <option value="">-- Select Employee with Loan Due --</option>
+                  @for (emp of employeesWithLoanDue; track emp.id) {
+                    <option [value]="emp.id">
+                      {{ emp.name }}{{ emp.employeeId ? ' (' + emp.employeeId + ')' : '' }} — Loan Due: ৳{{ emp.outstanding | number:'1.2-2' }}
+                    </option>
+                  }
+                </select>
+                @if (employeesWithLoanDue.length === 0) {
+                  <p class="text-[11px] text-amber-700 mt-1 font-medium">No employees currently have an employee loan record. Record a Loan Cash Out first.</p>
+                }
+              </div>
+
+              @if (selectedInLoanSummary; as ils) {
+                <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+                  <div class="grid grid-cols-3 gap-2.5 text-center">
+                    <div class="bg-white p-2.5 rounded-xl border border-amber-200 shadow-xs">
+                      <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Loan Given</span>
+                      <span class="text-sm font-extrabold text-rose-600 mt-0.5 block">৳{{ ils.totalGiven | number:'1.2-2' }}</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-amber-200 shadow-xs">
+                      <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Returned</span>
+                      <span class="text-sm font-extrabold text-emerald-600 mt-0.5 block">৳{{ ils.totalReturned | number:'1.2-2' }}</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-amber-200 shadow-xs">
+                      <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Remaining Due</span>
+                      <span class="text-sm font-extrabold text-amber-800 mt-0.5 block">৳{{ ils.outstanding | number:'1.2-2' }}</span>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <!-- 2. BILL NUMBER ENTRY & SELECTION -->
+            <div>
             <div class="flex items-center justify-between mb-1.5">
               <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                 Bill Number Entry <span class="text-rose-500">*</span>
@@ -477,14 +708,23 @@
               </div>
             </div>
           }
+          }
 
           <!-- 4. AMOUNT TO RECEIVE -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                Payment Amount (৳) <span class="text-rose-500">*</span>
+                {{ formIn.type === 'employee_loan_return' ? 'Loan Repayment Amount (৳)' : 'Payment Amount (৳)' }} <span class="text-rose-500">*</span>
               </label>
-              @if (selectedBill() && getBillDue(selectedBill()) > 0) {
+              @if (formIn.type === 'employee_loan_return' && selectedInLoanSummary && selectedInLoanSummary.outstanding > 0) {
+                <button
+                  type="button"
+                  (click)="formIn.amount = selectedInLoanSummary.outstanding"
+                  class="text-xs font-semibold text-amber-700 hover:text-amber-900 underline transition cursor-pointer"
+                >
+                  Pay Full Loan Due (৳{{ selectedInLoanSummary.outstanding | number:'1.2-2' }})
+                </button>
+              } @else if (selectedBill() && getBillDue(selectedBill()) > 0) {
                 <button
                   type="button"
                   (click)="formIn.amount = getBillDue(selectedBill())"
@@ -497,10 +737,18 @@
             <input
               type="number"
               [(ngModel)]="formIn.amount"
+              [class.border-rose-500]="formIn.type === 'employee_loan_return' && isLoanRepaymentExceedingDue"
               placeholder="0.00"
               class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-base font-extrabold text-slate-900 outline-none transition"
               required
             />
+            @if (formIn.type === 'employee_loan_return' && selectedInLoanSummary; as ils) {
+              @if (ils.outstanding <= 0) {
+                <small class="block text-[11px] text-rose-600 mt-1 font-semibold">This employee has no outstanding loan balance left to collect.</small>
+              } @else if (formIn.amount > ils.outstanding) {
+                <small class="block text-[11px] text-rose-600 mt-1 font-semibold">Repayment amount cannot exceed remaining loan balance (৳{{ ils.outstanding | number:'1.2-2' }}).</small>
+              }
+            }
           </div>
 
           <!-- 5. PAYMENT METHOD -->
@@ -670,8 +918,8 @@
           <button
             type="button"
             (click)="submitCashIn()"
-            [disabled]="submittingIn()"
-            class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+            [disabled]="submittingIn() || (formIn.type === 'employee_loan_return' && (!formIn.employeeId || isLoanRepaymentExceedingDue))"
+            class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {{ submittingIn() ? 'Saving...' : 'Save Receipt' }}
           </button>
@@ -688,19 +936,53 @@
           <div>
             <h2 class="text-lg font-bold text-slate-900">
               @if (editingOutId()) {
-                {{ isOfficeExpenseModal() ? 'Edit Office Expense' : 'Edit Cash Out (Disbursement)' }}
+                {{ isOfficeExpenseModal() ? 'Edit Office Expense' : (formOut.type === 'employee_loan' ? 'Edit Employee Loan Disbursement' : 'Edit Cash Out (Disbursement)') }}
               } @else {
-                {{ isOfficeExpenseModal() ? 'Record Office Expense' : 'Record Cash Out (Disbursement)' }}
+                {{ isOfficeExpenseModal() ? 'Record Office Expense' : (formOut.type === 'employee_loan' ? 'Record Employee Loan Disbursement' : 'Record Cash Out (Disbursement)') }}
               }
             </h2>
             <p class="text-xs text-slate-500">
-              {{ isOfficeExpenseModal() ? 'Record company administrative and overhead expenses deducted from profit' : 'Track client cash-in collections, vendor disbursements, and profit distributions' }}
+              {{ isOfficeExpenseModal() ? 'Record company administrative and overhead expenses deducted from profit' : (formOut.type === 'employee_loan' ? 'Disburse recoverable loan or salary advance to an employee' : 'Track vendor payouts, bill charges, and disbursements') }}
             </p>
           </div>
           <button (click)="showOutModal.set(false)" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">✕</button>
         </div>
 
         <div class="space-y-3 text-sm">
+          @if (!isOfficeExpenseModal()) {
+            <div>
+              <label class="block text-xs font-bold text-slate-600 uppercase mb-1.5">Disbursement Mode</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  (click)="setCashOutModalTab('general')"
+                  class="px-3 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer"
+                  [class.bg-rose-600]="formOut.type !== 'employee_loan'"
+                  [class.text-white]="formOut.type !== 'employee_loan'"
+                  [class.border-rose-600]="formOut.type !== 'employee_loan'"
+                  [class.bg-white]="formOut.type === 'employee_loan'"
+                  [class.text-slate-600]="formOut.type === 'employee_loan'"
+                  [class.border-slate-200]="formOut.type === 'employee_loan'"
+                >
+                  Bill / Vendor Disbursement
+                </button>
+                <button
+                  type="button"
+                  (click)="setCashOutModalTab('employee_loan')"
+                  class="px-3 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer"
+                  [class.bg-amber-500]="formOut.type === 'employee_loan'"
+                  [class.text-slate-950]="formOut.type === 'employee_loan'"
+                  [class.border-amber-500]="formOut.type === 'employee_loan'"
+                  [class.bg-white]="formOut.type !== 'employee_loan'"
+                  [class.text-slate-600]="formOut.type !== 'employee_loan'"
+                  [class.border-slate-200]="formOut.type !== 'employee_loan'"
+                >
+                  Employee Loan Disbursement
+                </button>
+              </div>
+            </div>
+          }
+
           <div>
             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Disbursement Date</label>
             <input
@@ -710,6 +992,7 @@
             />
           </div>
 
+          @if (formOut.type !== 'employee_loan') {
           <div>
             <div class="flex items-center justify-between mb-1">
               <label class="block text-xs font-bold text-slate-600 uppercase">
@@ -808,7 +1091,9 @@
               <p class="text-[11px] text-slate-400 mt-1">Select a Master Bill to load its Other Charges &amp; supplier lines into Expense / Payment Type below.</p>
             }
           </div>
+          }
 
+          @if (formOut.type !== 'employee_loan') {
           <div>
             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Expense / Payment Type</label>
             @if (isOfficeExpenseModal()) {
@@ -849,6 +1134,45 @@
               }
             }
           </div>
+          }
+
+          @if (formOut.type === 'employee_loan') {
+            <div class="space-y-2.5 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Select Employee (Borrower) <span class="text-rose-500">*</span>
+                </label>
+                <select
+                  [ngModel]="formOut.employeeId"
+                  (ngModelChange)="onOutEmployeeChange($event)"
+                  class="w-full p-2.5 rounded-xl border border-amber-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  <option value="">-- Select Employee --</option>
+                  @for (emp of employees(); track emp.id) {
+                    <option [value]="getEmployeeObjectId(emp)">
+                      {{ emp.name }}{{ emp.employeeId ? ' (' + emp.employeeId + ')' : '' }} — {{ emp.designation || emp.role || 'Staff' }}
+                    </option>
+                  }
+                </select>
+              </div>
+              @if (selectedOutLoanSummary; as ols) {
+                <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+                  <div class="bg-white rounded-xl p-2 border border-amber-100">
+                    <span class="text-[10px] text-slate-400 uppercase font-bold block">Prev Given</span>
+                    <span class="font-bold text-rose-600">৳{{ ols.totalGiven | number:'1.2-2' }}</span>
+                  </div>
+                  <div class="bg-white rounded-xl p-2 border border-amber-100">
+                    <span class="text-[10px] text-slate-400 uppercase font-bold block">Returned</span>
+                    <span class="font-bold text-emerald-600">৳{{ ols.totalReturned | number:'1.2-2' }}</span>
+                  </div>
+                  <div class="bg-white rounded-xl p-2 border border-amber-100">
+                    <span class="text-[10px] text-slate-400 uppercase font-bold block">Current Due</span>
+                    <span class="font-bold text-amber-800">৳{{ ols.outstanding | number:'1.2-2' }}</span>
+                  </div>
+                </div>
+              }
+            </div>
+          }
 
           @if (formOut.type === 'purchase') {
             <div>
@@ -1122,6 +1446,11 @@
                 }
               }
             }
+            @if (isOutLoanEditReductionBlocked) {
+              <small class="block text-[11px] text-rose-600 mt-1 font-semibold">
+                Cannot reduce this loan below the amount already repaid by the employee.
+              </small>
+            }
           </div>
 
           <div>
@@ -1145,8 +1474,8 @@
           <button
             type="button"
             (click)="submitCashOut()"
-            [disabled]="submittingOut() || isDisbursementExceedingDue || isOtherChargeBlocked"
-            class="px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+            [disabled]="submittingOut() || isDisbursementExceedingDue || isOtherChargeBlocked || isOutLoanEditReductionBlocked"
+            class="px-4 py-2 bg-rose-600 text-white rounded-xl text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             @if (submittingOut()) {
               Saving...
@@ -1224,17 +1553,27 @@
         @if (detailModalType() === 'in') {
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50/70 p-4 rounded-2xl border border-slate-100">
             <div>
-              <span class="text-[10px] uppercase font-bold text-slate-400 block">Client / Source</span>
-              <span class="font-bold text-slate-900">{{ d.customerId?.name || d.customerId?.companyName || '—' }}</span>
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">
+                {{ d.type === 'employee_loan_return' ? 'Employee (Borrower)' : 'Client / Source' }}
+              </span>
+              <span class="font-bold text-slate-900">
+                {{ d.type === 'employee_loan_return' ? (d.employeeId?.name || 'Employee') : (d.customerId?.name || d.customerId?.companyName || '—') }}
+              </span>
             </div>
             <div>
               <span class="text-[10px] uppercase font-bold text-slate-400 block">Payment Type</span>
-              <span class="font-semibold text-slate-800 capitalize">{{ (d.type || 'customer_payment').replace('_', ' ') }}</span>
+              <span class="font-semibold text-slate-800">{{ formatCashInType(d.type) }}</span>
             </div>
             <div>
-              <span class="text-[10px] uppercase font-bold text-slate-400 block">Linked Project Bill</span>
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">
+                {{ d.type === 'employee_loan_return' ? 'Loan Account' : 'Linked Project Bill' }}
+              </span>
               <span class="font-mono font-bold text-amber-700">
-                {{ d.billId?.billNumber ? (d.billId.billNumber + (d.billId.projectName ? ' — ' + d.billId.projectName : '')) : 'General Payment' }}
+                @if (d.type === 'employee_loan_return') {
+                  Employee Loan {{ d.employeeId?.employeeId ? '(' + d.employeeId.employeeId + ')' : '' }}
+                } @else {
+                  {{ d.billId?.billNumber ? (d.billId.billNumber + (d.billId.projectName ? ' — ' + d.billId.projectName : '')) : 'General Payment' }}
+                }
               </span>
             </div>
             <div>
@@ -1370,11 +1709,126 @@
     </div>
   }
 
+  <!-- Employee Loan Ledger Modal -->
+  @if (selectedLoanAccount(); as acc) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm" (click)="closeLoanAccountDetail()">
+      <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto" (click)="$event.stopPropagation()">
+        <div class="flex items-start justify-between pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">{{ acc.name }}</h2>
+            <p class="text-xs text-slate-500">
+              {{ acc.empCode ? acc.empCode + ' • ' : '' }}{{ acc.designation }}{{ acc.phone ? ' • ' + acc.phone : '' }}
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="closeLoanAccountDetail()"
+            class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200">
+            <span class="text-[10px] font-bold uppercase text-rose-700 block">Total Loan Given</span>
+            <span class="text-base font-black text-rose-700 mt-0.5 block">৳{{ acc.totalGiven | number:'1.2-2' }}</span>
+          </div>
+          <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+            <span class="text-[10px] font-bold uppercase text-emerald-700 block">Total Returned</span>
+            <span class="text-base font-black text-emerald-700 mt-0.5 block">৳{{ acc.totalReturned | number:'1.2-2' }}</span>
+          </div>
+          <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+            <span class="text-[10px] font-bold uppercase text-amber-800 block">Outstanding Due</span>
+            <span class="text-base font-black text-amber-900 mt-0.5 block">৳{{ acc.outstandingBalance | number:'1.2-2' }}</span>
+          </div>
+        </div>
+
+        <div class="border border-slate-200 rounded-2xl overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
+            Loan Transactions (Click any row to view / edit / delete)
+          </div>
+          <div class="max-h-64 overflow-y-auto">
+            <table class="w-full text-left text-xs text-slate-600">
+              <thead class="bg-slate-50 text-[10px] uppercase font-bold text-slate-400 border-b border-slate-100">
+                <tr>
+                  <th class="px-4 py-2.5">Ref #</th>
+                  <th class="px-4 py-2.5">Date</th>
+                  <th class="px-4 py-2.5">Flow</th>
+                  <th class="px-4 py-2.5">Method</th>
+                  <th class="px-4 py-2.5 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (tx of acc.transactions; track tx._id) {
+                  <tr (click)="openLoanTransactionDetail(tx)" class="hover:bg-amber-50/40 transition cursor-pointer">
+                    <td class="px-4 py-2.5 font-mono font-bold" [class.text-rose-600]="tx.direction === 'out'" [class.text-emerald-600]="tx.direction === 'in'">
+                      {{ tx.refNumber }}
+                    </td>
+                    <td class="px-4 py-2.5">{{ tx.date | date:'dd MMM yyyy' }}</td>
+                    <td class="px-4 py-2.5 font-semibold">
+                      <span
+                        class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                        [class.bg-rose-50]="tx.direction === 'out'"
+                        [class.text-rose-700]="tx.direction === 'out'"
+                        [class.bg-emerald-50]="tx.direction === 'in'"
+                        [class.text-emerald-700]="tx.direction === 'in'"
+                      >
+                        {{ tx.direction === 'out' ? 'Loan Given (Cash Out)' : 'Loan Return (Cash In)' }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-2.5 uppercase">{{ tx.paymentMethod }}</td>
+                    <td class="px-4 py-2.5 text-right font-bold" [class.text-rose-600]="tx.direction === 'out'" [class.text-emerald-600]="tx.direction === 'in'">
+                      {{ tx.direction === 'out' ? '-' : '+' }}৳{{ tx.amount | number:'1.2-2' }}
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="px-4 py-6 text-center text-slate-400 italic">No loan transactions recorded.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            (click)="openEmployeeLoanOutModal(acc.employeeId)"
+            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer"
+          >
+            + Give Additional Loan
+          </button>
+          @if (acc.outstandingBalance > 0) {
+            <button
+              type="button"
+              (click)="openEmployeeLoanInModal(acc.employeeId)"
+              class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer"
+            >
+              + Collect Repayment
+            </button>
+          }
+          <button
+            type="button"
+            (click)="closeLoanAccountDetail()"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
   <wfm-delete-confirm-modal
     [open]="showDeleteConfirm()"
     [title]="detailModalType() === 'in' ? 'Delete Cash-In Receipt Confirmation' : 'Delete Disbursement Confirmation'"
     [itemLabel]="(detailModalType() === 'in' ? selectedDetailItem()?.receiptNumber : selectedDetailItem()?.voucherNumber) + ' — ৳' + (selectedDetailItem()?.amount || 0)"
     description="Deleting this transaction will permanently remove the entry and trigger a recalculation of connected balances."
+    [blocked]="detailDeleteBlocked"
+    blockedTitle="Connected Loan Repayments Found — Cannot Delete Yet"
+    [blockedMessage]="detailDeleteBlockedMessage"
     [reminders]="detailDeleteReminders"
     [deleting]="deletingRecord()"
     confirmLabel="Yes, Delete Transaction"

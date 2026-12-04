@@ -18,4 +18,7 @@ router.post('/out', rbac('admin', 'hr', 'manager'), ctrl.recordCashOut);
 router.put('/out/:id', rbac('admin', 'hr', 'manager'), ctrl.updateCashOut);
 router.delete('/out/:id', rbac('admin'), ctrl.deleteCashOut);
 
+// Employee Loans Ledger Summary
+router.get('/employee-loans', rbac('admin', 'hr', 'manager'), ctrl.listEmployeeLoans);
+
 module.exports = router;

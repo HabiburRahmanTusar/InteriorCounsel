@@ -125,14 +125,36 @@ async function syncVendorBillAfterCashOut(vendorBillId) {
   }
 }
 
+async function getEmployeeLoanBalance(employeeId, { excludeCashOutId = null, excludeCashInId = null } = {}) {
+  if (!employeeId) {
+    return { totalLoanGiven: 0, totalLoanReturned: 0, outstanding: 0 };
+  }
+  const outQuery = { type: 'employee_loan', employeeId };
+  if (excludeCashOutId) outQuery._id = { $ne: excludeCashOutId };
+
+  const inQuery = { type: 'employee_loan_return', employeeId };
+  if (excludeCashInId) inQuery._id = { $ne: excludeCashInId };
+
+  const [outRows, inRows] = await Promise.all([
+    CashOut.find(outQuery),
+    CashIn.find(inQuery),
+  ]);
+
+  const totalLoanGiven = Number(outRows.reduce((acc, r) => acc + (Number(r.amount) || 0), 0).toFixed(2));
+  const totalLoanReturned = Number(inRows.reduce((acc, r) => acc + (Number(r.amount) || 0), 0).toFixed(2));
+  const outstanding = Math.max(0, Number((totalLoanGiven - totalLoanReturned).toFixed(2)));
+  return { totalLoanGiven, totalLoanReturned, outstanding };
+}
+
 // -------------------------------------------------------------
 // Cash In Operations
 // -------------------------------------------------------------
 
-exports.listCashIn = async ({ search, customerId, billId, paymentMethod, type, page = 1, limit = 20 }) => {
+exports.listCashIn = async ({ search, customerId, billId, employeeId, paymentMethod, type, page = 1, limit = 20 }) => {
   const query = {};
   if (customerId) query.customerId = customerId;
   if (billId) query.billId = billId;
+  if (employeeId) query.employeeId = employeeId;
   if (paymentMethod) query.paymentMethod = paymentMethod;
   if (type) query.type = type;
   if (search) {
@@ -148,6 +170,7 @@ exports.listCashIn = async ({ search, customerId, billId, paymentMethod, type, p
     CashIn.find(query)
       .populate('customerId', 'name companyName phone')
       .populate('billId', 'billNumber projectName')
+      .populate('employeeId', 'name employeeId designation phone')
       .populate('pettyCashId', 'name balance')
       .populate('receivedBy', 'name')
       .sort({ date: -1, createdAt: -1 })
@@ -179,6 +202,7 @@ exports.recordCashIn = async (data, userId) => {
     data.type || 'customer_payment',
     data.billId || '',
     data.customerId || '',
+    data.employeeId || '',
     amt.toFixed(2),
     String(data.receivedByName || data.receivedBy || '').trim().toLowerCase(),
   ].join('|');
@@ -191,15 +215,22 @@ exports.recordCashIn = async (data, userId) => {
   inFlightCashInKeys.add(lockKey);
 
   try {
+    const cleanData = { ...data };
+    if (!cleanData.billId) delete cleanData.billId;
+    if (!cleanData.customerId) delete cleanData.customerId;
+    if (!cleanData.employeeId) delete cleanData.employeeId;
+    if (!cleanData.pettyCashId) delete cleanData.pettyCashId;
+
     const recentCutoff = new Date(Date.now() - 15000);
     const dupQuery = {
-      type: data.type || 'customer_payment',
+      type: cleanData.type || 'customer_payment',
       amount: amt,
-      paymentMethod: data.paymentMethod || 'cash',
+      paymentMethod: cleanData.paymentMethod || 'cash',
       createdAt: { $gte: recentCutoff },
     };
-    if (data.billId) dupQuery.billId = data.billId;
-    if (data.customerId) dupQuery.customerId = data.customerId;
+    if (cleanData.billId) dupQuery.billId = cleanData.billId;
+    if (cleanData.customerId) dupQuery.customerId = cleanData.customerId;
+    if (cleanData.employeeId) dupQuery.employeeId = cleanData.employeeId;
     const recentDup = await CashIn.findOne(dupQuery);
     if (recentDup) {
       const err = new Error(`Duplicate receipt detected (${recentDup.receiptNumber}). Please wait a moment before recording the same amount again.`);
@@ -207,15 +238,39 @@ exports.recordCashIn = async (data, userId) => {
       throw err;
     }
 
-    if (!data.receiptNumber) {
-      data.receiptNumber = await generateNextReceiptNumber();
+    if (!cleanData.receiptNumber) {
+      cleanData.receiptNumber = await generateNextReceiptNumber();
+    }
+
+    // Employee Loan Return Validation
+    let isEmployeeLoanReturn = false;
+    if (cleanData.type === 'employee_loan_return') {
+      isEmployeeLoanReturn = true;
+      if (!cleanData.employeeId) {
+        const err = new Error('Please select an employee for loan repayment.');
+        err.statusCode = 400;
+        throw err;
+      }
+      const loanState = await getEmployeeLoanBalance(cleanData.employeeId);
+      if (loanState.outstanding <= 0) {
+        const err = new Error('This employee has no outstanding loan balance (Due: ৳0.00).');
+        err.statusCode = 400;
+        throw err;
+      }
+      if (amt > loanState.outstanding) {
+        const err = new Error(
+          `Loan repayment (৳${amt}) exceeds employee outstanding loan balance (৳${loanState.outstanding}).`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
     }
 
     // Odoo Validation: Cash In cannot exceed total bill amount
-    if (data.billId) {
-      const bill = await Bill.findById(data.billId);
+    if (cleanData.billId) {
+      const bill = await Bill.findById(cleanData.billId);
       if (bill) {
-        const existingPayments = await CashIn.find({ billId: data.billId });
+        const existingPayments = await CashIn.find({ billId: cleanData.billId });
         const paidSoFar = existingPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
         const currentDue = Math.max(0, Number(((bill.totalAmount || 0) - paidSoFar).toFixed(2)));
         if (amt > currentDue) {
@@ -229,18 +284,28 @@ exports.recordCashIn = async (data, userId) => {
     }
 
     const mongoose = require('mongoose');
-    const validReceivedBy = data.receivedBy && mongoose.Types.ObjectId.isValid(data.receivedBy)
-      ? data.receivedBy
+    const validReceivedBy = cleanData.receivedBy && mongoose.Types.ObjectId.isValid(cleanData.receivedBy)
+      ? cleanData.receivedBy
       : (userId && mongoose.Types.ObjectId.isValid(userId) ? userId : undefined);
 
     const record = new CashIn({
-      ...data,
+      ...cleanData,
       amount: amt,
       receivedBy: validReceivedBy,
-      receivedByName: data.receivedByName || data.receivedBy || 'System Admin',
+      receivedByName: cleanData.receivedByName || cleanData.receivedBy || 'System Admin',
     });
 
     const saved = await record.save();
+
+    if (isEmployeeLoanReturn && saved.employeeId) {
+      const afterState = await getEmployeeLoanBalance(saved.employeeId);
+      if (afterState.totalLoanReturned > afterState.totalLoanGiven + 0.001) {
+        await saved.deleteOne();
+        const err = new Error('Concurrent repayment exceeded employee outstanding loan balance. Duplicate payment was rejected.');
+        err.statusCode = 409;
+        throw err;
+      }
+    }
 
     // 1. If linked to customer project bill
     if (saved.billId) {
@@ -427,6 +492,7 @@ exports.recordCashOut = async (data, userId) => {
     expenseCategory.toLowerCase(),
     data.vendorBillId || '',
     data.billId || '',
+    data.employeeId || '',
     amt.toFixed(2),
     receivedByName.toLowerCase(),
   ].join('|');
@@ -450,6 +516,7 @@ exports.recordCashOut = async (data, userId) => {
     if (expenseCategory) dupQuery.expenseCategory = expenseCategory;
     if (data.vendorBillId) dupQuery.vendorBillId = data.vendorBillId;
     if (data.billId) dupQuery.billId = data.billId;
+    if (data.employeeId) dupQuery.employeeId = data.employeeId;
 
     const recentDup = await CashOut.findOne(dupQuery);
     if (recentDup) {
@@ -461,6 +528,14 @@ exports.recordCashOut = async (data, userId) => {
     }
 
     const payload = { ...data, amount: amt, expenseCategory };
+    if (payload.type === 'employee_loan') {
+      if (!payload.employeeId) {
+        const err = new Error('Please select an employee for employee loan disbursement.');
+        err.statusCode = 400;
+        throw err;
+      }
+      payload.expenseCategory = expenseCategory || 'Employee Loan';
+    }
     if (payload.receivedByName !== undefined) {
       payload.receivedByName = receivedByName;
     }
@@ -654,10 +729,12 @@ exports.updateCashOut = async (id, data) => {
 
   const prevVendorBillId = existing.vendorBillId ? String(existing.vendorBillId) : null;
   const prevBillId = existing.billId ? String(existing.billId) : null;
+  const prevEmployeeId = existing.employeeId ? String(existing.employeeId) : null;
 
   let nextVendorBillId = data.vendorBillId !== undefined ? (data.vendorBillId || null) : prevVendorBillId;
   let nextVendorId = data.vendorId !== undefined ? (data.vendorId || null) : (existing.vendorId ? String(existing.vendorId) : null);
   let nextBillId = data.billId !== undefined ? (data.billId || null) : prevBillId;
+  let nextEmployeeId = data.employeeId !== undefined ? (data.employeeId || null) : prevEmployeeId;
 
   if (nextVendorBillId) {
     const vBill = await VendorBill.findById(nextVendorBillId);
@@ -691,6 +768,25 @@ exports.updateCashOut = async (id, data) => {
   const nextType = data.type !== undefined ? data.type : existing.type;
   const nextExpenseCategory = data.expenseCategory !== undefined ? String(data.expenseCategory || '').trim() : existing.expenseCategory;
 
+  if (nextType === 'employee_loan' && !nextEmployeeId) {
+    const err = new Error('Please select an employee for employee loan disbursement.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (existing.type === 'employee_loan' && prevEmployeeId) {
+    const otherLoanBalance = await getEmployeeLoanBalance(prevEmployeeId, { excludeCashOutId: id });
+    const contribution = nextType === 'employee_loan' && String(nextEmployeeId || '') === prevEmployeeId ? amt : 0;
+    const resultingGiven = Number((otherLoanBalance.totalLoanGiven + contribution).toFixed(2));
+    if (resultingGiven < otherLoanBalance.totalLoanReturned - 0.001) {
+      const err = new Error(
+        `Cannot reduce or unlink this loan because ৳${otherLoanBalance.totalLoanReturned} in repayments have already been recorded for this employee.`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
   if (nextBillId && nextType !== 'purchase') {
     const linkedBill = await Bill.findById(nextBillId);
     if (linkedBill) {
@@ -718,6 +814,7 @@ exports.updateCashOut = async (id, data) => {
     vendorId: nextVendorId || undefined,
     vendorBillId: nextVendorBillId || undefined,
     billId: nextBillId || undefined,
+    employeeId: nextEmployeeId || undefined,
     recipientName: data.recipientName !== undefined ? String(data.recipientName || '').trim() : existing.recipientName,
     receivedByName: data.receivedByName !== undefined ? String(data.receivedByName || '').trim() : existing.receivedByName,
     receivedByPhone: data.receivedByPhone !== undefined ? String(data.receivedByPhone || '').trim() : existing.receivedByPhone,
@@ -737,6 +834,10 @@ exports.updateCashOut = async (id, data) => {
   if (!nextBillId) {
     delete updateFields.billId;
     unsetFields.billId = 1;
+  }
+  if (!nextEmployeeId) {
+    delete updateFields.employeeId;
+    unsetFields.employeeId = 1;
   }
 
   const updateOps = Object.keys(unsetFields).length > 0
@@ -773,6 +874,17 @@ exports.deleteCashOut = async (id) => {
     throw error;
   }
 
+  if (record.type === 'employee_loan' && record.employeeId) {
+    const remaining = await getEmployeeLoanBalance(record.employeeId, { excludeCashOutId: record._id });
+    if (remaining.totalLoanGiven < remaining.totalLoanReturned - 0.001) {
+      const error = new Error(
+        `Cannot delete this loan disbursement because ৳${remaining.totalLoanReturned} in loan repayments are already recorded for this employee. Please delete connected loan repayment receipt(s) first.`
+      );
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
   const vendorBillId = record.vendorBillId;
   const salaryRecordId = record.salaryRecordId;
   await record.deleteOne();
@@ -784,4 +896,129 @@ exports.deleteCashOut = async (id) => {
   }
 
   return { message: 'Cash Out record deleted' };
+};
+
+// -------------------------------------------------------------
+// Employee Loan Ledger Summary
+// -------------------------------------------------------------
+
+exports.listEmployeeLoans = async ({ search } = {}) => {
+  const [loanOuts, loanIns] = await Promise.all([
+    CashOut.find({ type: 'employee_loan' })
+      .populate('employeeId', 'name employeeId designation phone department')
+      .sort({ date: -1, createdAt: -1 }),
+    CashIn.find({ type: 'employee_loan_return' })
+      .populate('employeeId', 'name employeeId designation phone department')
+      .sort({ date: -1, createdAt: -1 }),
+  ]);
+
+  const map = new Map();
+
+  const ensureEntry = (empDoc) => {
+    const id = empDoc?._id ? String(empDoc._id) : String(empDoc || '');
+    if (!id) return null;
+    if (!map.has(id)) {
+      map.set(id, {
+        employee: typeof empDoc === 'object' && empDoc
+          ? {
+              _id: id,
+              name: empDoc.name || 'Employee',
+              employeeId: empDoc.employeeId || '',
+              designation: empDoc.designation || '',
+              phone: empDoc.phone || '',
+              department: empDoc.department || '',
+            }
+          : { _id: id, name: 'Employee', employeeId: '', designation: '', phone: '', department: '' },
+        totalLoanGiven: 0,
+        totalLoanReturned: 0,
+        outstandingBalance: 0,
+        status: 'Settled',
+        lastTransactionDate: null,
+        transactions: [],
+      });
+    }
+    return map.get(id);
+  };
+
+  for (const outDoc of loanOuts) {
+    const bucket = ensureEntry(outDoc.employeeId);
+    if (!bucket) continue;
+    const amt = Number(outDoc.amount) || 0;
+    bucket.totalLoanGiven = Number((bucket.totalLoanGiven + amt).toFixed(2));
+    if (!bucket.lastTransactionDate || new Date(outDoc.date) > new Date(bucket.lastTransactionDate)) {
+      bucket.lastTransactionDate = outDoc.date;
+    }
+    bucket.transactions.push({
+      _id: outDoc._id,
+      direction: 'out',
+      refNumber: outDoc.voucherNumber,
+      date: outDoc.date,
+      amount: amt,
+      paymentMethod: outDoc.paymentMethod,
+      receivedByName: outDoc.receivedByName,
+      notes: outDoc.notes,
+      raw: outDoc,
+    });
+  }
+
+  for (const inDoc of loanIns) {
+    const bucket = ensureEntry(inDoc.employeeId);
+    if (!bucket) continue;
+    const amt = Number(inDoc.amount) || 0;
+    bucket.totalLoanReturned = Number((bucket.totalLoanReturned + amt).toFixed(2));
+    if (!bucket.lastTransactionDate || new Date(inDoc.date) > new Date(bucket.lastTransactionDate)) {
+      bucket.lastTransactionDate = inDoc.date;
+    }
+    bucket.transactions.push({
+      _id: inDoc._id,
+      direction: 'in',
+      refNumber: inDoc.receiptNumber,
+      date: inDoc.date,
+      amount: amt,
+      paymentMethod: inDoc.paymentMethod,
+      receivedByName: inDoc.receivedByName,
+      notes: inDoc.notes,
+      raw: inDoc,
+    });
+  }
+
+  let list = Array.from(map.values()).map((entry) => {
+    const outstandingBalance = Math.max(0, Number((entry.totalLoanGiven - entry.totalLoanReturned).toFixed(2)));
+    let status = 'Settled';
+    if (outstandingBalance > 0) {
+      status = entry.totalLoanReturned > 0 ? 'Partial' : 'Active';
+    }
+    entry.outstandingBalance = outstandingBalance;
+    entry.status = status;
+    entry.transactions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return entry;
+  });
+
+  if (search && String(search).trim()) {
+    const q = String(search).trim().toLowerCase();
+    list = list.filter((entry) => {
+      const e = entry.employee || {};
+      return (
+        String(e.name || '').toLowerCase().includes(q) ||
+        String(e.employeeId || '').toLowerCase().includes(q) ||
+        String(e.designation || '').toLowerCase().includes(q)
+      );
+    });
+  }
+
+  list.sort((a, b) => {
+    if (b.outstandingBalance !== a.outstandingBalance) {
+      return b.outstandingBalance - a.outstandingBalance;
+    }
+    return new Date(b.lastTransactionDate || 0).getTime() - new Date(a.lastTransactionDate || 0).getTime();
+  });
+
+  const summary = {
+    totalDisbursed: Number(list.reduce((s, e) => s + e.totalLoanGiven, 0).toFixed(2)),
+    totalRecovered: Number(list.reduce((s, e) => s + e.totalLoanReturned, 0).toFixed(2)),
+    totalOutstanding: Number(list.reduce((s, e) => s + e.outstandingBalance, 0).toFixed(2)),
+    activeBorrowers: list.filter((e) => e.outstandingBalance > 0).length,
+  };
+
+  return { data: list, summary };
 };

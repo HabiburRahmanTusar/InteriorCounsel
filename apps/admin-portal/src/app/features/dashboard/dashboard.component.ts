@@ -165,7 +165,10 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       return d.getMonth() === prevM && d.getFullYear() === 2026;
     });
 
-    const sumExpenses = (list: any[]) => list.reduce((s, co) => s + (Number(co.amount) || 0), 0);
+    const sumExpenses = (list: any[]) =>
+      list
+        .filter((co) => !['employee_loan', 'withdraw_profit'].includes(co.type || ''))
+        .reduce((s, co) => s + (Number(co.amount) || 0), 0);
     const opExCur = summary?.operatingExpenses?.totalOperatingExpenses ?? sumExpenses(curCashOut);
     const opExPrev = sumExpenses(prevCashOut);
 
@@ -308,6 +311,14 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       status: vb.status || 'Draft',
     }));
 
+    const empLoanOut = cashOutList
+      .filter((c) => c.type === 'employee_loan')
+      .reduce((s, c) => s + (Number(c.amount) || 0), 0);
+    const empLoanIn = cashInList
+      .filter((c) => c.type === 'employee_loan_return')
+      .reduce((s, c) => s + (Number(c.amount) || 0), 0);
+    const employeeLoan = summary?.revenue?.totalEmployeeLoanReceivables ?? Math.max(0, Number((empLoanOut - empLoanIn).toFixed(2)));
+
     return {
       sales,
       prevSales,
@@ -315,7 +326,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       prevPurchase,
       customerDue,
       vendorDue,
-      employeeLoan: 0,
+      employeeLoan,
       totalExpCur,
       totalExpPrev,
       monthlyProfit,
