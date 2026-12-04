@@ -9,7 +9,13 @@ const CASH_OUT_TYPES = [
   'fitting_charge',    // Carpentry & fitting labor
   'showroom_expense',  // Showroom daily supplies
   'operating_expense', // General operational expense
-  'entertainment',     // Entertainment & guest hospitality
+  'entertainment',     // Legacy entertainment
+  'guest_hospitality',
+  'employee_entertainment',
+  'daily_necessity',
+  'bank_charge',
+  'business_association_fee',
+  'stock_purpose_payment',
   'conveyance',        // Local travel & site conveyance
   'showroom_rent',     // Showroom / Workshop rent
   'electricity_bill',  // Electric utility bill

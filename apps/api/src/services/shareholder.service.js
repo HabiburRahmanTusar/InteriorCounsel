@@ -195,10 +195,27 @@ exports.calculateProfitRange = async (fromMonthStr, toMonthStr) => {
   const wasa = Number(cashOut.filter((c) => c.type === 'wasa_bill').reduce((acc, c) => acc + c.amount, 0).toFixed(2));
   const internet = Number(cashOut.filter((c) => c.type === 'mobile_bill').reduce((acc, c) => acc + c.amount, 0).toFixed(2));
   const conveyance = Number(cashOut.filter((c) => c.type === 'conveyance').reduce((acc, c) => acc + c.amount, 0).toFixed(2));
-  const entertainment = Number(cashOut.filter((c) => ['entertainment', 'snacks'].includes(c.type)).reduce((acc, c) => acc + c.amount, 0).toFixed(2));
-  const admin = Number(cashOut.filter((c) => ['operating_expense', 'showroom_expense'].includes(c.type)).reduce((acc, c) => acc + c.amount, 0).toFixed(2));
+  const entertainment = Number(
+    cashOut
+      .filter((c) => ['entertainment', 'snacks', 'guest_hospitality', 'employee_entertainment'].includes(c.type))
+      .reduce((acc, c) => acc + c.amount, 0)
+      .toFixed(2)
+  );
+  const admin = Number(
+    cashOut
+      .filter((c) =>
+        ['operating_expense', 'showroom_expense', 'daily_necessity', 'bank_charge', 'business_association_fee'].includes(c.type)
+      )
+      .reduce((acc, c) => acc + c.amount, 0)
+      .toFixed(2)
+  );
   const vat = Number(cashOut.filter((c) => c.type === 'vat').reduce((acc, c) => acc + c.amount, 0).toFixed(2));
-  const other = Number(cashOut.filter((c) => ['other', 'others', 'general'].includes(c.type)).reduce((acc, c) => acc + c.amount, 0).toFixed(2));
+  const other = Number(
+    cashOut
+      .filter((c) => ['other', 'others', 'general', 'stock_purpose_payment'].includes(c.type))
+      .reduce((acc, c) => acc + c.amount, 0)
+      .toFixed(2)
+  );
 
   const totalOfficeExpenses = Number(
     (rent + salaries + electricity + wasa + internet + conveyance + entertainment + admin + vat + other).toFixed(2)

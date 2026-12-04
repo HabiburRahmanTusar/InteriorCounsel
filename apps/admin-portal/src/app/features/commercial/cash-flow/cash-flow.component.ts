@@ -170,6 +170,116 @@ export class CashFlowComponent implements OnInit {
     return this.totalCashInAmount - this.totalCashOutAmount;
   }
 
+  // Table Filters (Cash In & Cash Out — Separate Fields)
+  cashInBillFilter = '';
+  cashInCustomerFilter = '';
+  cashInDate = '';
+
+  cashOutDate = '';
+  cashOutBillFilter = '';
+  cashOutSupplierRefFilter = '';
+  cashOutSupplierNameFilter = '';
+
+  private matchesDateFilter(rawDate: any, filterYmd: string): boolean {
+    const clean = (filterYmd || '').trim();
+    if (!clean) return true;
+    if (!rawDate) return false;
+    const d = new Date(rawDate);
+    if (Number.isNaN(d.getTime())) return false;
+    const localYmd = [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, '0'),
+      String(d.getDate()).padStart(2, '0'),
+    ].join('-');
+    const utcYmd = d.toISOString().slice(0, 10);
+    return localYmd === clean || utcYmd === clean;
+  }
+
+  get hasCashInFilters(): boolean {
+    return Boolean(
+      this.cashInBillFilter.trim() ||
+      this.cashInCustomerFilter.trim() ||
+      this.cashInDate.trim()
+    );
+  }
+
+  get hasCashOutFilters(): boolean {
+    return Boolean(
+      this.cashOutDate.trim() ||
+      this.cashOutBillFilter.trim() ||
+      this.cashOutSupplierRefFilter.trim() ||
+      this.cashOutSupplierNameFilter.trim()
+    );
+  }
+
+  get filteredCashInList(): CashInRecord[] {
+    const qBill = (this.cashInBillFilter || '').trim().toLowerCase();
+    const qCust = (this.cashInCustomerFilter || '').trim().toLowerCase();
+    const dateFilter = (this.cashInDate || '').trim();
+    return this.cashInList().filter((item: any) => {
+      if (!this.matchesDateFilter(item.date, dateFilter)) return false;
+      if (qBill) {
+        const billNo = String(item.billId?.billNumber || item.billNumber || '').toLowerCase();
+        if (!billNo.includes(qBill)) return false;
+      }
+      if (qCust) {
+        const customerName = String(
+          item.customerId?.name || item.customerId?.companyName || item.customerName || ''
+        ).toLowerCase();
+        if (!customerName.includes(qCust)) return false;
+      }
+      return true;
+    });
+  }
+
+  get filteredCashOutList(): CashOutRecord[] {
+    const dateFilter = (this.cashOutDate || '').trim();
+    const qBill = (this.cashOutBillFilter || '').trim().toLowerCase();
+    const qRef = (this.cashOutSupplierRefFilter || '').trim().toLowerCase();
+    const qSup = (this.cashOutSupplierNameFilter || '').trim().toLowerCase();
+    return this.cashOutList().filter((item: any) => {
+      if (!this.matchesDateFilter(item.date, dateFilter)) return false;
+      if (qBill) {
+        const billNo = String(item.billId?.billNumber || '').toLowerCase();
+        if (!billNo.includes(qBill)) return false;
+      }
+      if (qRef) {
+        const supplierRef = String(
+          item.vendorBillId?.billRef || item.vendorBillId?.billNumber || item.transactionRef || ''
+        ).toLowerCase();
+        if (!supplierRef.includes(qRef)) return false;
+      }
+      if (qSup) {
+        const supplierName = String(
+          item.vendorId?.name || item.vendorName || item.recipientName || ''
+        ).toLowerCase();
+        if (!supplierName.includes(qSup)) return false;
+      }
+      return true;
+    });
+  }
+
+  get filteredCashInTotal(): number {
+    return this.filteredCashInList.reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
+  }
+
+  get filteredCashOutTotal(): number {
+    return this.filteredCashOutList.reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
+  }
+
+  clearCashInFilters(): void {
+    this.cashInBillFilter = '';
+    this.cashInCustomerFilter = '';
+    this.cashInDate = '';
+  }
+
+  clearCashOutFilters(): void {
+    this.cashOutDate = '';
+    this.cashOutBillFilter = '';
+    this.cashOutSupplierRefFilter = '';
+    this.cashOutSupplierNameFilter = '';
+  }
+
   // -------------------------------------------------------------
   // Bill Selection & Lookup Helpers
   // -------------------------------------------------------------
@@ -453,6 +563,12 @@ export class CashFlowComponent implements OnInit {
       mobile_bill: 'Mobile & Internet Bill',
       conveyance: 'Conveyance & Travel',
       entertainment: 'Guest Entertainment',
+      guest_hospitality: 'Guest Hospitality',
+      employee_entertainment: 'Employee Entertainment',
+      daily_necessity: 'Daily Necessity',
+      bank_charge: 'Bank Charge',
+      business_association_fee: 'Business Association Fee',
+      stock_purpose_payment: 'Stock Purpose Payment',
       showroom_expense: 'Showroom Supplies',
       vat: 'VAT & Taxes',
       petty_cash: 'Petty Cash Top-up',
@@ -598,6 +714,22 @@ export class CashFlowComponent implements OnInit {
             alreadyPaid,
             remainingDue,
             isFullyPaid,
+          });
+        }
+        if (!options.some((o) => o.type === 'commission')) {
+          options.push({
+            key: 'commission',
+            type: 'commission',
+            label: 'Sales Commission',
+            chargeName: 'Sales Commission',
+          });
+        }
+        if (!options.some((o) => o.type === 'sales_return')) {
+          options.push({
+            key: 'sales_return',
+            type: 'sales_return',
+            label: 'Sales Return',
+            chargeName: 'Sales Return',
           });
         }
       } else {
@@ -973,7 +1105,7 @@ export class CashFlowComponent implements OnInit {
   }
 
   exportCashInExcel() {
-    const list = this.cashInList();
+    const list = this.filteredCashInList;
     if (!list || list.length === 0) {
       this.toastr.warning('No cash-in records to export');
       return;
@@ -999,7 +1131,7 @@ export class CashFlowComponent implements OnInit {
   }
 
   exportCashInPdf() {
-    const list = this.cashInList();
+    const list = this.filteredCashInList;
     if (!list || list.length === 0) {
       this.toastr.warning('No cash-in records to export');
       return;
@@ -1024,7 +1156,7 @@ export class CashFlowComponent implements OnInit {
   }
 
   exportCashOutExcel() {
-    const list = this.cashOutList();
+    const list = this.filteredCashOutList;
     if (!list || list.length === 0) {
       this.toastr.warning('No cash-out records to export');
       return;
@@ -1051,7 +1183,7 @@ export class CashFlowComponent implements OnInit {
   }
 
   exportCashOutPdf() {
-    const list = this.cashOutList();
+    const list = this.filteredCashOutList;
     if (!list || list.length === 0) {
       this.toastr.warning('No cash-out records to export');
       return;

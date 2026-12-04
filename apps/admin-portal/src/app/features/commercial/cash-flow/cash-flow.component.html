@@ -119,6 +119,51 @@
   <!-- Content Tables -->
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     @if (activeTab() === 'in') {
+      <div class="p-3.5 bg-slate-50/70 border-b border-slate-100 space-y-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Master Bill #</label>
+            <input
+              type="text"
+              [(ngModel)]="cashInBillFilter"
+              placeholder="e.g. 01, A747..."
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+            />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Customer Name</label>
+            <input
+              type="text"
+              [(ngModel)]="cashInCustomerFilter"
+              placeholder="Search customer..."
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+            />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Date</label>
+            <input
+              type="date"
+              [(ngModel)]="cashInDate"
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+            />
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            @if (hasCashInFilters) {
+              <button
+                type="button"
+                (click)="clearCashInFilters()"
+                class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-600 transition cursor-pointer"
+              >
+                Clear
+              </button>
+              <div class="text-xs font-semibold text-slate-500 text-right ml-auto">
+                <strong class="text-slate-800">{{ filteredCashInList.length }}</strong>/{{ cashInList().length }}
+                • <strong class="text-emerald-600">৳{{ filteredCashInTotal | number:'1.2-2' }}</strong>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm text-slate-600">
           <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500 border-b border-slate-200">
@@ -134,7 +179,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            @for (item of cashInList(); track item._id) {
+            @for (item of filteredCashInList; track item._id) {
               <tr
                 (click)="openCashInDetail(item)"
                 class="hover:bg-emerald-50/40 transition cursor-pointer"
@@ -157,11 +202,71 @@
                 <td class="px-5 py-4 text-xs font-medium text-slate-600">{{ item.receivedByName || item.receivedBy?.name || 'System Admin' }}</td>
                 <td class="px-5 py-4 text-right font-bold text-emerald-600">৳{{ item.amount | number:'1.2-2' }}</td>
               </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="px-5 py-10 text-center text-xs text-slate-400 italic">
+                  No Cash In receipts match your filter.
+                </td>
+              </tr>
             }
           </tbody>
         </table>
       </div>
     } @else {
+      <div class="p-3.5 bg-slate-50/70 border-b border-slate-100 space-y-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Date</label>
+            <input
+              type="date"
+              [(ngModel)]="cashOutDate"
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 font-medium"
+            />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Master Bill #</label>
+            <input
+              type="text"
+              [(ngModel)]="cashOutBillFilter"
+              placeholder="e.g. 01, A747..."
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500 font-medium"
+            />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Supplier Ref</label>
+            <input
+              type="text"
+              [(ngModel)]="cashOutSupplierRefFilter"
+              placeholder="e.g. 101, INV-..."
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500 font-medium"
+            />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Supplier Name</label>
+            <input
+              type="text"
+              [(ngModel)]="cashOutSupplierNameFilter"
+              placeholder="Search supplier..."
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500 font-medium"
+            />
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            @if (hasCashOutFilters) {
+              <button
+                type="button"
+                (click)="clearCashOutFilters()"
+                class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-600 transition cursor-pointer"
+              >
+                Clear
+              </button>
+              <div class="text-xs font-semibold text-slate-500 text-right ml-auto">
+                <strong class="text-slate-800">{{ filteredCashOutList.length }}</strong>/{{ cashOutList().length }}
+                • <strong class="text-rose-600">৳{{ filteredCashOutTotal | number:'1.2-2' }}</strong>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm text-slate-600">
           <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500 border-b border-slate-200">
@@ -178,7 +283,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            @for (item of cashOutList(); track item._id) {
+            @for (item of filteredCashOutList; track item._id) {
               <tr
                 (click)="openCashOutDetail(item)"
                 class="hover:bg-amber-50/40 transition cursor-pointer"
@@ -233,6 +338,12 @@
                       </svg>
                     </button>
                   </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9" class="px-5 py-10 text-center text-xs text-slate-400 italic">
+                  No Cash Out disbursements match your filter.
                 </td>
               </tr>
             }
@@ -720,8 +831,12 @@
                   <option value="wasa_bill">WASA & Water Expenses</option>
                   <option value="mobile_bill">Mobile / Phone & Internet</option>
                   <option value="conveyance">Conveyance & Travel</option>
-                  <option value="entertainment">Guest Hospitality & Entertainment</option>
-                  <option value="showroom_expense">Showroom Supplies</option>
+                  <option value="guest_hospitality">Guest Hospitality</option>
+                  <option value="employee_entertainment">Employee Entertainment</option>
+                  <option value="daily_necessity">Daily Necessity</option>
+                  <option value="bank_charge">Bank Charge</option>
+                  <option value="business_association_fee">Business Association Fee</option>
+                  <option value="stock_purpose_payment">Stock Purpose Payment</option>
                   <option value="vat">VAT & Taxes</option>
                   <option value="petty_cash">Petty Cash Top-up</option>
                   <option value="others">Other Expenses</option>
@@ -739,7 +854,7 @@
               </select>
               @if (selectedOutBill() && selectedBillHasOtherCharges) {
                 <small class="block text-[11px] text-amber-700 font-medium mt-1">
-                  Showing Supplier Payment + Other Charges from Bill #{{ selectedOutBill()?.billNumber }}.
+                  Showing Supplier Payment, Bill #{{ selectedOutBill()?.billNumber }} Other Charges, Sales Commission &amp; Sales Return.
                 </small>
               }
             }
@@ -936,18 +1051,6 @@
                   No shareholder accounts registered yet.
                 </div>
               }
-            </div>
-          }
-
-          @if (formOut.type !== 'purchase' && formOut.type !== 'withdraw_profit') {
-            <div>
-              <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Beneficiary / Payee Name</label>
-              <input
-                type="text"
-                [(ngModel)]="formOut.recipientName"
-                placeholder="e.g. Electrician, Landlord, Transport driver, etc."
-                class="w-full p-2.5 rounded-xl border border-slate-200"
-              />
             </div>
           }
 
