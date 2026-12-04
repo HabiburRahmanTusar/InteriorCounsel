@@ -508,7 +508,7 @@
         </thead>
         <tbody class="divide-y divide-slate-100">
           @for (w of wallets(); track w._id) {
-            <tr class="hover:bg-slate-50/50 transition">
+            <tr (click)="openLedger(w)" class="hover:bg-amber-50/40 cursor-pointer transition">
               <td class="py-3.5 px-4 font-semibold text-slate-900">
                 <div class="flex items-center gap-3">
                   <div class="w-8 h-8 rounded-full bg-amber-50 text-amber-600 font-bold flex items-center justify-center text-xs">
@@ -539,25 +539,18 @@
               <td class="py-3.5 px-4 text-center">
                 <div class="inline-flex items-center gap-1.5">
                   <button
-                    (click)="openLedger(w)"
+                    (click)="$event.stopPropagation(); openLedger(w)"
                     class="text-xs text-slate-600 hover:text-slate-900 font-semibold px-2 py-1 rounded hover:bg-slate-100 transition cursor-pointer"
                     title="View Transaction History"
                   >
                     Ledger
                   </button>
                   <button
-                    (click)="openEditPercentage(w)"
+                    (click)="$event.stopPropagation(); openEditPercentage(w)"
                     class="text-xs text-amber-600 hover:text-amber-800 font-semibold px-2 py-1 rounded hover:bg-amber-50 transition cursor-pointer"
                     title="Change Equity Share %"
                   >
                     Adjust %
-                  </button>
-                  <button
-                    (click)="removeShareholder(w)"
-                    class="text-xs text-rose-500 hover:text-rose-700 font-semibold px-2 py-1 rounded hover:bg-rose-50 transition cursor-pointer"
-                    title="Deactivate Account"
-                  >
-                    Remove
                   </button>
                 </div>
               </td>
@@ -928,11 +921,18 @@
           </table>
         </div>
 
-        <div class="flex justify-end pt-2">
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button
+            type="button"
+            (click)="openDeleteWarning()"
+            class="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
+          >
+            Remove Shareholder
+          </button>
           <button
             type="button"
             (click)="showLedgerModal.set(false)"
-            class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs hover:bg-slate-200 transition"
+            class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs hover:bg-slate-200 transition cursor-pointer"
           >
             Close
           </button>
@@ -940,4 +940,16 @@
       </div>
     </div>
   }
+
+  <wfm-delete-confirm-modal
+    [open]="showDeleteConfirm()"
+    title="Deactivate Shareholder Confirmation"
+    [itemLabel]="(activeWallet()?.shareholderId?.name || 'Shareholder') + ' (' + (activeWallet()?.sharePercentage || 0) + '% Equity)'"
+    description="Removing this shareholder deactivates their equity wallet and future profit distributions."
+    [reminders]="shareholderDeleteReminders"
+    [deleting]="deletingShareholder()"
+    confirmLabel="Yes, Remove Shareholder"
+    (cancel)="showDeleteConfirm.set(false)"
+    (confirm)="confirmRemoveShareholder()"
+  />
 </div>

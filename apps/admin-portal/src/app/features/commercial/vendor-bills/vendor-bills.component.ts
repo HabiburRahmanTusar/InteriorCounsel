@@ -29,6 +29,10 @@ export class VendorBillsComponent implements OnInit {
   readonly editingBillId = signal<string | null>(null);
   readonly showDetailsModal = signal(false);
   readonly selectedBillForDetails = signal<any | null>(null);
+  readonly detailPayments = signal<any[]>([]);
+  readonly loadingDetails = signal(false);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingBill = signal(false);
 
   get filteredVendorBills(): VendorBill[] {
     const q = (this.listSearch || '').trim().toLowerCase();
@@ -74,8 +78,75 @@ export class VendorBillsComponent implements OnInit {
   }
 
   viewDetails(bill: any) {
+    if (!bill) return;
     this.selectedBillForDetails.set(bill);
+    this.detailPayments.set([]);
+    this.showDeleteConfirm.set(false);
     this.showDetailsModal.set(true);
+
+    if (bill._id) {
+      this.loadingDetails.set(true);
+      this.commercialService.getVendorBill(bill._id).subscribe({
+        next: (res: any) => {
+          this.loadingDetails.set(false);
+          const payload = res?.data || res;
+          const fullBill = payload?.bill || payload;
+          const payments = Array.isArray(payload?.payments) ? payload.payments : [];
+          if (this.selectedBillForDetails()?._id === bill._id) {
+            if (fullBill) this.selectedBillForDetails.set(fullBill);
+            this.detailPayments.set(payments);
+          }
+        },
+        error: () => {
+          this.loadingDetails.set(false);
+        },
+      });
+    }
+  }
+
+  closeDetailsModal() {
+    this.showDetailsModal.set(false);
+    this.showDeleteConfirm.set(false);
+    this.selectedBillForDetails.set(null);
+    this.detailPayments.set([]);
+  }
+
+  editFromDetails(bill: any) {
+    if (!bill) return;
+    this.closeDetailsModal();
+    this.openEditModal(bill);
+  }
+
+  get detailHasConnectedPayments(): boolean {
+    const b = this.selectedBillForDetails();
+    return this.detailPayments().length > 0 || (Number(b?.paidAmount) || 0) > 0;
+  }
+
+  requestDeleteFromDetails() {
+    if (!this.selectedBillForDetails()) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  cancelDeleteConfirm() {
+    this.showDeleteConfirm.set(false);
+  }
+
+  confirmDeleteSelectedBill() {
+    const bill = this.selectedBillForDetails();
+    if (!bill?._id || this.deletingBill() || this.detailHasConnectedPayments) return;
+    this.deletingBill.set(true);
+    this.commercialService.deleteVendorBill(bill._id).subscribe({
+      next: () => {
+        this.deletingBill.set(false);
+        this.closeDetailsModal();
+        this.loadVendorBills();
+        this.loadMasterBills();
+      },
+      error: (err) => {
+        this.deletingBill.set(false);
+        alert(err?.error?.message || 'Failed to delete purchase bill');
+      },
+    });
   }
 
   // Form State

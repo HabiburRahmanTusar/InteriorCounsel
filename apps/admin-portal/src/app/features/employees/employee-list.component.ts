@@ -15,12 +15,13 @@ import { EmployeeService } from '../../core/services/employee.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ExportService } from '../../core/services/export.service';
 import { Employee, UserStatus } from '../../core/models/employee.model';
+import { DeleteConfirmModalComponent } from '../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-employee-list',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, DeleteConfirmModalComponent],
   templateUrl: './employee-list.component.html',
 })
 export class EmployeeListComponent implements OnDestroy {
@@ -35,6 +36,8 @@ export class EmployeeListComponent implements OnDestroy {
   readonly page = signal(1);
   readonly loading = signal(false);
   readonly selectedEmployee = signal<Employee | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingEmployee = signal(false);
 
   readonly employees = signal<Employee[]>([]);
   readonly pagination = computed(() => ({
@@ -162,29 +165,58 @@ export class EmployeeListComponent implements OnDestroy {
     }
   }
 
-  deleteEmployee(employee: Employee) {
+  get employeeDeleteReminders(): string[] {
+    const emp = this.selectedEmployee();
+    if (!emp) return [];
+    return [
+      `Employee ID: ${emp.employeeId || '—'} (${emp.role}, Status: ${emp.status}).`,
+      'Attendance logs, leave balances, and payroll/salary history linked to this employee may be affected.',
+    ];
+  }
+
+  openDeleteWarning() {
+    const emp = this.selectedEmployee();
+    if (!emp) return;
+    if (emp.role === 'admin') {
+      this.toastr.error('Admin employees cannot be deleted.', 'Error');
+      return;
+    }
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteEmployee() {
+    const employee = this.selectedEmployee();
+    if (!employee || this.deletingEmployee()) return;
     if (employee.role === 'admin') {
       this.toastr.error('Admin employees cannot be deleted.', 'Error');
       return;
     }
-    if (confirm(`Are you sure you want to delete ${employee.name}?`)) {
-      this.employeeService
-        .remove(employee.id)
-        .pipe(
-          tap(() => {
-            this.toastr.success('Employee deleted successfully', 'Success');
-            this.loadEmployees();
-          }),
-          catchError((err) => {
-            console.error('Failed to delete employee', err);
-            const msg = err.error?.message || 'Failed to delete employee. Please try again.';
-            this.toastr.error(msg, 'Error');
-            return of(null);
-          }),
-          takeUntil(this.destroy$),
-        )
-        .subscribe();
-    }
+    this.deletingEmployee.set(true);
+    this.employeeService
+      .remove(employee.id)
+      .pipe(
+        tap(() => {
+          this.deletingEmployee.set(false);
+          this.showDeleteConfirm.set(false);
+          this.selectedEmployee.set(null);
+          this.toastr.success('Employee deleted successfully', 'Success');
+          this.loadEmployees();
+        }),
+        catchError((err) => {
+          this.deletingEmployee.set(false);
+          console.error('Failed to delete employee', err);
+          const msg = err.error?.message || 'Failed to delete employee. Please try again.';
+          this.toastr.error(msg, 'Error');
+          return of(null);
+        }),
+        takeUntil(this.destroy$),
+      )
+      .subscribe();
+  }
+
+  deleteEmployee(employee: Employee) {
+    this.viewEmployee(employee);
+    this.openDeleteWarning();
   }
 
   toggleStatus(employee: Employee) {
@@ -213,6 +245,7 @@ export class EmployeeListComponent implements OnDestroy {
 
   closeModal() {
     this.selectedEmployee.set(null);
+    this.showDeleteConfirm.set(false);
   }
 
   getInitials(name?: string): string {

@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { ExportService } from '../../../core/services/export.service';
 import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 export function takaInWords(n: number): string {
   n = Math.round(Math.abs(n || 0));
@@ -34,7 +35,7 @@ export function takaInWords(n: number): string {
 @Component({
   selector: 'wfm-billing',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
   templateUrl: './billing.component.html',
 })
 export class BillingComponent implements OnInit {
@@ -68,6 +69,8 @@ export class BillingComponent implements OnInit {
   readonly activeInvoice = signal<any | null>(null);
   readonly isEditingBill = signal(false);
   readonly currentBillId = signal<string | null>(null);
+  readonly showBillDeleteConfirm = signal(false);
+  readonly deletingBill = signal(false);
 
   // Master Bill Form (Exact design from screenshot)
   formBill: any = {
@@ -841,13 +844,58 @@ export class BillingComponent implements OnInit {
     }
   }
 
-  deleteBill(id: string) {
-    if (confirm('Are you sure you want to delete this bill?')) {
-      this.commercialService.deleteBill(id).subscribe({
-        next: () => this.loadBills(),
-        error: (err) => alert(err?.error?.message || 'Failed to delete bill'),
-      });
+  get billDeleteReminders(): string[] {
+    const b = this.activeInvoice();
+    if (!b) return [];
+    const list: string[] = [];
+    if ((b.totalCashIn || 0) > 0) {
+      list.push(`Connected Cash-In receipts total ৳${Number(b.totalCashIn || 0).toLocaleString()}. Removing this bill will leave those receipt links unattached.`);
     }
+    if ((b.totalCashOut || 0) > 0 || (b.vendorBills?.length || 0) > 0) {
+      list.push('This bill has linked vendor purchase bills or cash-out disbursements recorded against this project/bill.');
+    }
+    if (b.customerName) {
+      list.push(`Client ledger balance for "${b.customerName}" will be updated after deletion.`);
+    }
+    return list;
+  }
+
+  openDeleteBillWarning() {
+    if (!this.activeInvoice()?._id) return;
+    this.showBillDeleteConfirm.set(true);
+  }
+
+  confirmDeleteActiveBill() {
+    const b = this.activeInvoice();
+    if (!b?._id || this.deletingBill()) return;
+    this.deletingBill.set(true);
+    this.commercialService.deleteBill(b._id).subscribe({
+      next: () => {
+        this.deletingBill.set(false);
+        this.showBillDeleteConfirm.set(false);
+        this.activeInvoice.set(null);
+        this.mode.set('list');
+        this.showToast(`Bill #${b.billNumber} deleted successfully`);
+        this.loadBills();
+        this.loadClients();
+        this.loadSuppliers();
+      },
+      error: (err) => {
+        this.deletingBill.set(false);
+        alert(err?.error?.message || 'Failed to delete bill');
+      },
+    });
+  }
+
+  deleteBill(id: string) {
+    if (this.activeInvoice()?._id === id) {
+      this.openDeleteBillWarning();
+      return;
+    }
+    this.commercialService.deleteBill(id).subscribe({
+      next: () => this.loadBills(),
+      error: (err) => alert(err?.error?.message || 'Failed to delete bill'),
+    });
   }
 
   // --- KPIs from Menu_RBAC Design ---

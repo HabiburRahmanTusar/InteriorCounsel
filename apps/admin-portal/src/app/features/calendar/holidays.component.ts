@@ -3,12 +3,13 @@ import { Subject, of } from 'rxjs';
 import { catchError, finalize, tap, takeUntil } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { CalendarService, HolidayRecord } from '../../core/services/calendar.service';
+import { DeleteConfirmModalComponent } from '../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-holidays-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [],
+  imports: [DeleteConfirmModalComponent],
   templateUrl: './holidays.component.html',
 })
 export class HolidaysSettingsComponent implements OnDestroy {
@@ -20,6 +21,9 @@ export class HolidaysSettingsComponent implements OnDestroy {
   readonly submitting = signal(false);
   readonly showAddModal = signal(false);
   readonly holidays = signal<HolidayRecord[]>([]);
+  readonly selectedHoliday = signal<HolidayRecord | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingHoliday = signal(false);
 
   constructor() {
     this.loadHolidays();
@@ -92,27 +96,54 @@ export class HolidaysSettingsComponent implements OnDestroy {
       .subscribe();
   }
 
-  deleteHoliday(holiday: HolidayRecord) {
-    if (
-      confirm(
-        `Are you sure you want to delete the holiday "${holiday.name}"? This will trigger salary recalculation.`,
+  openDetailsModal(holiday: HolidayRecord) {
+    this.selectedHoliday.set(holiday);
+  }
+
+  closeDetailsModal() {
+    this.selectedHoliday.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get holidayDeleteReminders(): string[] {
+    const h = this.selectedHoliday();
+    if (!h) return [];
+    return [
+      `Deleting holiday "${h.name}" (${this.formatDate(h.date)}) will trigger attendance and salary recalculation across connected payroll periods.`,
+    ];
+  }
+
+  openDeleteWarning() {
+    if (!this.selectedHoliday()) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteHoliday() {
+    const holiday = this.selectedHoliday();
+    if (!holiday || this.deletingHoliday()) return;
+    this.deletingHoliday.set(true);
+    this.calendarService
+      .deleteHoliday(holiday._id)
+      .pipe(
+        tap(() => {
+          this.deletingHoliday.set(false);
+          this.closeDetailsModal();
+          this.toastr.success('Holiday deleted successfully', 'Success');
+          this.loadHolidays();
+        }),
+        catchError((err) => {
+          this.deletingHoliday.set(false);
+          console.error('Failed to delete holiday', err);
+          this.toastr.error('Failed to delete holiday', 'Error');
+          return of(null);
+        }),
+        takeUntil(this.destroy$),
       )
-    ) {
-      this.calendarService
-        .deleteHoliday(holiday._id)
-        .pipe(
-          tap(() => {
-            this.toastr.success('Holiday deleted successfully', 'Success');
-            this.loadHolidays();
-          }),
-          catchError((err) => {
-            console.error('Failed to delete holiday', err);
-            this.toastr.error('Failed to delete holiday', 'Error');
-            return of(null);
-          }),
-          takeUntil(this.destroy$),
-        )
-        .subscribe();
-    }
+      .subscribe();
+  }
+
+  deleteHoliday(holiday: HolidayRecord) {
+    this.openDetailsModal(holiday);
+    this.openDeleteWarning();
   }
 }

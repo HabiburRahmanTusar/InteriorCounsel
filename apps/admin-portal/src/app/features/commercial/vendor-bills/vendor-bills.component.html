@@ -110,7 +110,11 @@
             </tr>
           } @else {
             @for (bill of filteredVendorBills; track bill._id) {
-              <tr class="hover:bg-slate-50/80 transition-colors">
+              <tr
+                (click)="viewDetails(bill)"
+                class="hover:bg-amber-50/40 transition-colors cursor-pointer"
+                title="Click to view purchase details"
+              >
                 <td class="px-5 py-4 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                   {{ bill.date | date:'dd MMM yyyy' }}
                 </td>
@@ -162,23 +166,13 @@
                 <td class="px-5 py-4 text-right">
                   <div class="inline-flex items-center gap-1">
                     <button
-                      (click)="openEditModal(bill)"
+                      (click)="$event.stopPropagation(); openEditModal(bill)"
                       type="button"
                       class="text-amber-600 hover:text-amber-800 p-1.5 rounded-lg hover:bg-amber-50 transition cursor-pointer"
                       title="Edit Purchase Bill"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
-                    </button>
-                    <button
-                      (click)="deleteVendorBill(bill._id)"
-                      type="button"
-                      class="text-rose-500 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer"
-                      title="Delete Vendor Bill"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                       </svg>
                     </button>
                   </div>
@@ -854,7 +848,7 @@
             </div>
             <p class="text-xs text-slate-500 font-mono mt-0.5">Bill #{{ dBill.billNumber }} • Date: {{ dBill.date | date:'dd/MM/yyyy' }}</p>
           </div>
-          <button (click)="showDetailsModal.set(false)" class="text-slate-400 hover:text-slate-600 text-2xl font-semibold leading-none">&times;</button>
+          <button (click)="closeDetailsModal()" class="text-slate-400 hover:text-slate-600 text-2xl font-semibold leading-none cursor-pointer">&times;</button>
         </div>
 
         <!-- Supplier & References Grid -->
@@ -941,10 +935,142 @@
           </div>
         </div>
 
+        <!-- Connected Cash Out Payments -->
+        <div class="space-y-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-slate-800 uppercase tracking-wider">Connected Cash Out Payments</div>
+            @if (loadingDetails()) {
+              <span class="text-[11px] text-slate-400">Checking linked payments...</span>
+            }
+          </div>
+          @if (detailPayments().length > 0) {
+            <div class="border border-amber-200/80 bg-amber-50/40 rounded-xl divide-y divide-amber-100 text-xs">
+              @for (p of detailPayments(); track p._id) {
+                <div class="px-3 py-2 flex items-center justify-between">
+                  <div>
+                    <span class="font-mono font-bold text-rose-600">{{ p.voucherNumber }}</span>
+                    <span class="text-slate-500 ml-2">{{ p.date | date:'dd MMM yyyy' }}</span>
+                    @if (p.receivedByName) {
+                      <span class="text-slate-500 ml-2">• Received by: {{ p.receivedByName }}</span>
+                    }
+                  </div>
+                  <div class="font-bold text-emerald-700">৳{{ p.amount | number:'1.2-2' }}</div>
+                </div>
+              }
+            </div>
+          } @else if (!loadingDetails()) {
+            <div class="text-xs text-slate-400 italic bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+              No Cash Out disbursements linked to this purchase bill.
+            </div>
+          }
+        </div>
+
         <!-- Footer -->
-        <div class="flex justify-end pt-2 border-t border-slate-100">
-          <button (click)="showDetailsModal.set(false)" type="button" class="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition">
-            Close
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <button
+            (click)="requestDeleteFromDetails()"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Delete
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              (click)="editFromDetails(dBill)"
+              type="button"
+              class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer"
+            >
+              Edit Purchase
+            </button>
+            <button (click)="closeDetailsModal()" type="button" class="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition cursor-pointer">
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- =========================================================================
+       DELETE CONFIRMATION WARNING MODAL (With Connected Transactions Reminder)
+       ========================================================================= -->
+  @if (showDeleteConfirm() && selectedBillForDetails(); as dBill) {
+    <div class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+      <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-rose-100 animate-in zoom-in-95 duration-150">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Delete Purchase Bill Confirmation</h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Supplier: <strong class="text-slate-800">{{ dBill.vendorId?.name || dBill.vendorName || 'Supplier' }}</strong>
+              @if (dBill.billRef) {
+                • Ref: <strong class="font-mono text-slate-800">{{ dBill.billRef }}</strong>
+              }
+            </p>
+          </div>
+        </div>
+
+        @if (detailHasConnectedPayments) {
+          <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1.5">
+            <div class="font-bold flex items-center gap-1.5 text-rose-700">
+              <span>⚠</span> Connected Cash Out Payment Found — Cannot Delete Yet
+            </div>
+            <p class="leading-relaxed">
+              This purchase bill is connected to <strong>৳{{ (dBill.paidAmount || 0) | number:'1.2-2' }}</strong> in Cash Out payment(s)
+              @if (detailPayments().length > 0) {
+                (
+                @for (p of detailPayments(); track p._id; let isLast = $last) {
+                  <strong class="font-mono">{{ p.voucherNumber }}</strong>{{ isLast ? '' : ', ' }}
+                }
+                )
+              }.
+              Please delete or unlink the connected Cash Out voucher(s) in <strong>Cash Flow (In / Out)</strong> first before deleting this bill.
+            </p>
+          </div>
+        } @else {
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1.5">
+            <div class="font-bold text-amber-800">Connected Records Reminder:</div>
+            <ul class="list-disc pl-4 space-y-1 text-amber-800/90">
+              @if (dBill.mainBillId) {
+                <li>
+                  Linked to Master Sales Bill <strong class="font-mono">#{{ dBill.mainBillId?.billNumber }}</strong> — deleting this purchase will restore its due purchase quantities and recalculate bill profit.
+                </li>
+              }
+              <li>
+                Supplier <strong class="text-slate-900">{{ dBill.vendorId?.name || dBill.vendorName || 'Supplier' }}</strong> — total purchases and outstanding vendor due will be recalculated.
+              </li>
+              @if ((dBill.discountAmount || 0) > 0) {
+                <li>
+                  Supplier discount of <strong>৳{{ dBill.discountAmount | number:'1.2-2' }}</strong> recorded on this bill will also be removed.
+                </li>
+              }
+            </ul>
+            <p class="pt-1 font-semibold text-rose-700">Are you sure you want to permanently delete this purchase bill?</p>
+          </div>
+        }
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button
+            type="button"
+            (click)="cancelDeleteConfirm()"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            (click)="confirmDeleteSelectedBill()"
+            [disabled]="deletingBill() || detailHasConnectedPayments"
+            class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            {{ deletingBill() ? 'Deleting...' : 'Yes, Delete Purchase' }}
           </button>
         </div>
       </div>

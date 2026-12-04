@@ -182,6 +182,10 @@ export class CommercialService {
     return this.http.post<any>(`${this.baseUrl}/clients`, data);
   }
 
+  deleteClient(id: string): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/clients/${id}`);
+  }
+
   getVendorById(id: string): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/vendors/${id}`);
   }
@@ -194,6 +198,10 @@ export class CommercialService {
     return this.http.post<any>(`${this.baseUrl}/vendors`, data);
   }
 
+  deleteVendor(id: string): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/vendors/${id}`);
+  }
+
   // ---------------- Cash Flow ----------------
   getCashIn(params?: any): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/cash-flow/in`, { params });
@@ -201,6 +209,10 @@ export class CommercialService {
 
   recordCashIn(data: any): Observable<any> {
     return this.http.post<any>(`${this.baseUrl}/cash-flow/in`, data);
+  }
+
+  deleteCashIn(id: string): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/cash-flow/in/${id}`);
   }
 
   getCashOut(params?: any): Observable<any> {

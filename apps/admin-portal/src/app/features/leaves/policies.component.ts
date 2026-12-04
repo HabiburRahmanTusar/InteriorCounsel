@@ -4,11 +4,12 @@ import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AdminPolicyService, LeavePolicy, EmployeeType } from '../../core/services/admin-policy.service';
 import { LeavePolicyFormComponent } from './policy-form.component';
+import { DeleteConfirmModalComponent } from '../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'app-leave-policies',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, LeavePolicyFormComponent],
+  imports: [CommonModule, RouterModule, FormsModule, LeavePolicyFormComponent, DeleteConfirmModalComponent],
   templateUrl: './policies.component.html',
 })
 export class LeavePoliciesComponent implements OnInit {
@@ -23,6 +24,9 @@ export class LeavePoliciesComponent implements OnInit {
   selectedPolicyId = signal<string | null>(null);
   isViewOnly = signal(false);
   yearOptions = signal<number[]>([]);
+  detailPolicy = signal<LeavePolicy | null>(null);
+  showDeleteConfirm = signal(false);
+  deletingPolicy = signal(false);
 
   ngOnInit() {
     const currentYear = new Date().getFullYear();
@@ -52,6 +56,14 @@ export class LeavePoliciesComponent implements OnInit {
     return (employeeTypes as EmployeeType[]).map(et => et.label).join(', ');
   }
 
+  getAllocationName(alloc: any): string {
+    if (!alloc) return 'Leave';
+    if (typeof alloc.leaveType === 'object' && alloc.leaveType) {
+      return alloc.leaveType.name || alloc.leaveType.code || 'Leave';
+    }
+    return alloc.leaveType || 'Leave';
+  }
+
   activatePolicy(id: string | undefined) {
     if (!id) return;
     if (confirm('Are you sure you want to activate this policy? This will make it immutable and start applying it to users.')) {
@@ -66,13 +78,54 @@ export class LeavePoliciesComponent implements OnInit {
     }
   }
 
+  openDetailsModal(policy: LeavePolicy) {
+    this.detailPolicy.set(policy);
+  }
+
+  closeDetailsModal() {
+    this.detailPolicy.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get policyDeleteReminders(): string[] {
+    const p = this.detailPolicy();
+    if (!p) return [];
+    const list = [`This leave policy (${p.status}) contains ${p.leaveAllocations?.length || 0} leave type allocation(s).`];
+    if (p.status === 'Active') {
+      list.push('This policy is currently ACTIVE and governs connected employee leave balances and accruals.');
+    }
+    return list;
+  }
+
+  openDeleteWarning() {
+    if (!this.detailPolicy()?._id) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeletePolicy() {
+    const p = this.detailPolicy();
+    if (!p?._id || this.deletingPolicy()) return;
+    this.deletingPolicy.set(true);
+    this.policyService.deletePolicy(p._id).subscribe({
+      next: () => {
+        this.deletingPolicy.set(false);
+        this.closeDetailsModal();
+        this.loadPolicies();
+      },
+      error: (err) => {
+        this.deletingPolicy.set(false);
+        alert('Error deleting policy: ' + (err.error?.message || 'Unknown error'));
+      },
+    });
+  }
+
   deletePolicy(id: string | undefined) {
     if (!id) return;
-    if (confirm('Are you sure you want to delete this policy? This action cannot be undone.')) {
-      this.policyService.deletePolicy(id).subscribe({
-        next: () => this.loadPolicies(),
-        error: (err) => alert('Error deleting policy: ' + (err.error?.message || 'Unknown error'))
-      });
+    const found = this.policies().find((x) => x._id === id);
+    if (found) {
+      this.openDetailsModal(found);
+      this.openDeleteWarning();
+      return;
     }
   }
 

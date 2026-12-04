@@ -32,23 +32,18 @@
             <th class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">
               Date
             </th>
-            <th
-              class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-6 py-4 text-right"
-            >
-              Actions
-            </th>
           </tr>
         </thead>
         <tbody>
           @if (loading()) {
             <tr>
-              <td colspan="3" class="px-6 py-12 text-center text-slate-400">
+              <td colspan="2" class="px-6 py-12 text-center text-slate-400">
                 <span class="text-sm font-medium">Loading holidays...</span>
               </td>
             </tr>
           } @else if (holidays().length === 0) {
             <tr>
-              <td colspan="3" class="px-6 py-12 text-center text-slate-400">
+              <td colspan="2" class="px-6 py-12 text-center text-slate-400">
                 <div class="flex flex-col items-center gap-2">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -70,20 +65,12 @@
             </tr>
           } @else {
             @for (holiday of holidays(); track holiday._id) {
-              <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+              <tr (click)="openDetailsModal(holiday)" class="border-b border-slate-100 hover:bg-amber-50/40 cursor-pointer transition-colors">
                 <td class="px-6 py-4 text-sm font-semibold text-slate-900">
                   {{ holiday.name }}
                 </td>
                 <td class="px-6 py-4 text-sm text-slate-700">
                   {{ formatDate(holiday.date) }}
-                </td>
-                <td class="px-6 py-4 text-right text-sm">
-                  <button
-                    (click)="deleteHoliday(holiday)"
-                    class="btn-link-outline btn-link-outline-rose"
-                  >
-                    Delete
-                  </button>
                 </td>
               </tr>
             }
@@ -169,4 +156,53 @@
       </div>
     </div>
   }
+
+  <!-- Holiday Details Modal -->
+  @if (selectedHoliday(); as h) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="closeDetailsModal()">
+      <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-200" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">{{ h.name }}</h3>
+            <p class="text-[11px] text-slate-500">Custom Company Holiday</p>
+          </div>
+          <button type="button" (click)="closeDetailsModal()" class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Holiday Date</div>
+          <div class="font-bold text-slate-900 mt-0.5">{{ formatDate(h.date) }}</div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            (click)="openDeleteWarning()"
+            class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition cursor-pointer"
+          >
+            Delete Holiday
+          </button>
+          <button
+            type="button"
+            (click)="closeDetailsModal()"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <wfm-delete-confirm-modal
+    [open]="showDeleteConfirm()"
+    title="Delete Holiday Confirmation"
+    [itemLabel]="selectedHoliday()?.name || ''"
+    description="Deleting this company holiday affects attendance and payroll schedules for that date."
+    [reminders]="holidayDeleteReminders"
+    [deleting]="deletingHoliday()"
+    confirmLabel="Yes, Delete Holiday"
+    (cancel)="showDeleteConfirm.set(false)"
+    (confirm)="confirmDeleteHoliday()"
+  />
 </div>

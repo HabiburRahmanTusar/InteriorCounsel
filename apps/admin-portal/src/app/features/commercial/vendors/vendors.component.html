@@ -67,7 +67,7 @@
         </thead>
         <tbody class="divide-y divide-slate-100">
           @for (v of vendors(); track v._id) {
-            <tr class="hover:bg-slate-50/50 transition">
+            <tr (click)="openDetailsModal(v)" class="hover:bg-amber-50/40 cursor-pointer transition">
               <td class="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">
                 <div class="flex items-center gap-3">
                   <div class="w-8 h-8 rounded-full bg-amber-50 text-amber-700 font-bold flex items-center justify-center text-xs">
@@ -95,7 +95,7 @@
               <td class="py-3.5 px-4 text-center whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5">
                   <button
-                    (click)="openDetailsModal(v)"
+                    (click)="$event.stopPropagation(); openDetailsModal(v)"
                     type="button"
                     class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 dark:text-amber-400 font-bold hover:bg-amber-100 transition inline-flex items-center gap-1 text-xs"
                     title="View Details Information"
@@ -107,7 +107,7 @@
                     <span>Details</span>
                   </button>
                   <button
-                    (click)="openDiscountModal(v)"
+                    (click)="$event.stopPropagation(); openDiscountModal(v)"
                     type="button"
                     class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold hover:bg-emerald-100 transition inline-flex items-center gap-1 text-xs"
                     title="Give Supplier Discount"
@@ -118,7 +118,7 @@
                     <span>Discount</span>
                   </button>
                   <button
-                    (click)="openHistory(v)"
+                    (click)="$event.stopPropagation(); openHistory(v)"
                     type="button"
                     class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 font-semibold hover:bg-slate-200 transition text-xs"
                     title="View Discount History"
@@ -659,18 +659,42 @@
           <button
             type="button"
             (click)="closeDetailsModal(); openDiscountModal(selectedVendorDetails())"
-            class="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs inline-flex items-center gap-1.5 transition"
+            class="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
           >
             <span>+</span> Give Supplier Discount
           </button>
-          <button
-            type="button"
-            (click)="closeDetailsModal()"
-            class="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition"
-          >
-            Close
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="openDeleteWarning()"
+              class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200 transition cursor-pointer"
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              (click)="closeDetailsModal()"
+              class="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>
   }
+
+  <wfm-delete-confirm-modal
+    [open]="showDeleteConfirm()"
+    title="Delete Supplier Confirmation"
+    [itemLabel]="selectedVendorDetails()?.name || ''"
+    description="Deleting this supplier permanently removes their vendor account."
+    [blocked]="(selectedVendorDetails()?.vendorBills?.length || 0) > 0"
+    blockedTitle="Supplier Has Connected Purchase Bills — Cannot Delete"
+    blockedMessage="This supplier has connected Vendor Purchase Bills or payment history. Delete those connected purchase bills first before removing this supplier."
+    [reminders]="vendorDeleteReminders"
+    [deleting]="deletingVendor()"
+    confirmLabel="Yes, Delete Supplier"
+    (cancel)="showDeleteConfirm.set(false)"
+    (confirm)="confirmDeleteVendor()"
+  />

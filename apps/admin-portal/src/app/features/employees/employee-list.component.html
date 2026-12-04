@@ -156,14 +156,14 @@
             </tr>
           } @else {
             @for (employee of employees(); track employee.id) {
-              <tr class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors">
+              <tr (click)="viewEmployee(employee)" class="border-b border-slate-100 dark:border-slate-800/80 hover:bg-amber-50/40 dark:hover:bg-slate-800/60 cursor-pointer transition-colors">
                 <td class="px-6 py-4 text-sm font-medium text-slate-900 dark:text-slate-100">
-                  <a [routerLink]="['/employees', employee.id, 'profile']" class="hover:text-amber-500 dark:hover:text-amber-400 transition-colors font-semibold">
+                  <a (click)="$event.stopPropagation()" [routerLink]="['/employees', employee.id, 'profile']" class="hover:text-amber-500 dark:hover:text-amber-400 transition-colors font-semibold">
                     {{ employee.employeeId }}
                   </a>
                 </td>
                 <td class="px-6 py-4 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  <a [routerLink]="['/employees', employee.id, 'profile']" class="text-slate-900 dark:text-slate-100 hover:text-amber-500 dark:hover:text-amber-400 transition-colors font-bold hover:underline">
+                  <a (click)="$event.stopPropagation()" [routerLink]="['/employees', employee.id, 'profile']" class="text-slate-900 dark:text-slate-100 hover:text-amber-500 dark:hover:text-amber-400 transition-colors font-bold hover:underline">
                     {{ employee.name }}
                   </a>
                 </td>
@@ -201,6 +201,7 @@
                 </td>
                 <td class="px-6 py-4 text-right text-sm space-x-2">
                   <a
+                    (click)="$event.stopPropagation()"
                     [routerLink]="['/employees', employee.id, 'profile']"
                     class="btn-link-outline btn-link-outline-slate"
                   >
@@ -208,27 +209,19 @@
                   </a>
                   @if (isAdminOrHr()) {
                     <a
+                      (click)="$event.stopPropagation()"
                       [routerLink]="['/employees', employee.id]"
                       class="btn-link-outline btn-link-outline-slate"
                       >Edit</a
                     >
 
                     <button
-                      (click)="toggleStatus(employee)"
+                      (click)="$event.stopPropagation(); toggleStatus(employee)"
                       class="btn-link-outline"
                       [class.btn-link-outline-amber]="employee.status === 'active'"
                       [class.btn-link-outline-emerald]="employee.status !== 'active'"
                     >
                       {{ employee.status === 'active' ? 'Deactivate' : 'Activate' }}
-                    </button>
-                  }
-                  @if (isAdmin() && employee.role !== 'admin') {
-                    <button
-                      (click)="deleteEmployee(employee)"
-                      title="Admin employees cannot be deleted"
-                      class="btn-link-outline btn-link-outline-rose"
-                    >
-                      Delete
                     </button>
                   }
                 </td>
@@ -423,14 +416,53 @@
       </div>
 
       <!-- Modal Footer -->
-      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-        <button
-          (click)="closeModal()"
-          class="border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer"
-        >
-          Close
-        </button>
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <a
+            [routerLink]="['/employees', selectedEmployee()!.id, 'profile']"
+            class="border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors"
+          >
+            Full Profile
+          </a>
+          @if (isAdminOrHr()) {
+            <a
+              [routerLink]="['/employees', selectedEmployee()!.id]"
+              class="bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors"
+            >
+              Edit
+            </a>
+          }
+        </div>
+        <div class="flex items-center gap-2">
+          @if (isAdmin() && selectedEmployee()!.role !== 'admin') {
+            <button
+              type="button"
+              (click)="openDeleteWarning()"
+              class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl px-4 py-2 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Delete
+            </button>
+          }
+          <button
+            (click)="closeModal()"
+            class="border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
       </div>
     </div>
   </div>
 }
+
+<wfm-delete-confirm-modal
+  [open]="showDeleteConfirm()"
+  title="Delete Employee Confirmation"
+  [itemLabel]="selectedEmployee()?.name || ''"
+  description="Deleting this employee permanently removes their account from the HR directory."
+  [reminders]="employeeDeleteReminders"
+  [deleting]="deletingEmployee()"
+  confirmLabel="Yes, Delete Employee"
+  (cancel)="showDeleteConfirm.set(false)"
+  (confirm)="confirmDeleteEmployee()"
+/>

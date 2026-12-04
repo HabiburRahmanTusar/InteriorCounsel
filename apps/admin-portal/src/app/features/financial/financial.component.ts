@@ -7,12 +7,13 @@ import { CommonModule, CurrencyPipe, DatePipe, NgClass } from '@angular/common';
 
 import { FinancialService, FinancialRecord } from '../../core/services/financial.service';
 import { AuthService } from '../../core/services/auth.service';
+import { DeleteConfirmModalComponent } from '../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-financial-summary',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, NgClass, CurrencyPipe, DatePipe],
+  imports: [CommonModule, ReactiveFormsModule, NgClass, CurrencyPipe, DatePipe, DeleteConfirmModalComponent],
   templateUrl: './financial.component.html',
 })
 export class FinancialComponent implements OnDestroy {
@@ -43,6 +44,9 @@ export class FinancialComponent implements OnDestroy {
   readonly recordsLoading = signal(false);
   readonly isEdit = signal(false);
   readonly selectedRecordId = signal<string | null>(null);
+  readonly detailRecord = signal<FinancialRecord | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingRecord = signal(false);
 
   // List & Pagination States
   readonly records = signal<FinancialRecord[]>([]);
@@ -263,28 +267,65 @@ export class FinancialComponent implements OnDestroy {
     this.loadLatest();
   }
 
+  openDetailsModal(record: FinancialRecord) {
+    this.detailRecord.set(record);
+  }
+
+  closeDetailsModal() {
+    this.detailRecord.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get financialDeleteReminders(): string[] {
+    const r = this.detailRecord();
+    if (!r) return [];
+    return [
+      `Period: ${r.period} • Monthly Sales: ৳${Number(r.monthlySales || 0).toLocaleString()} • Net Profit: ৳${Number(r.monthlyProfit || 0).toLocaleString()}.`,
+      'Deleting this monthly snapshot may change historical financial summary charts and comparative reports.',
+    ];
+  }
+
+  openDeleteWarning() {
+    if (!this.detailRecord()?._id) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteRecord() {
+    const r = this.detailRecord();
+    const id = r?._id;
+    if (!id || this.deletingRecord()) return;
+    this.deletingRecord.set(true);
+    this.financialService
+      .remove(id)
+      .pipe(
+        tap(() => {
+          this.deletingRecord.set(false);
+          this.closeDetailsModal();
+          this.toastr.success('Record deleted successfully', 'Success');
+          if (this.selectedRecordId() === id) {
+            this.cancelEdit();
+          } else {
+            this.loadLatest();
+          }
+          this.loadRecords();
+        }),
+        catchError((err) => {
+          this.deletingRecord.set(false);
+          console.error('Delete failed', err);
+          this.toastr.error('Failed to delete record', 'Error');
+          return of(null);
+        }),
+        takeUntil(this.destroy$),
+      )
+      .subscribe();
+  }
+
   deleteRecord(id: string) {
-    if (confirm('Are you sure you want to delete this financial record? This cannot be undone.')) {
-      this.financialService
-        .remove(id)
-        .pipe(
-          tap(() => {
-            this.toastr.success('Record deleted successfully', 'Success');
-            if (this.selectedRecordId() === id) {
-              this.cancelEdit();
-            } else {
-              this.loadLatest();
-            }
-            this.loadRecords();
-          }),
-          catchError((err) => {
-            console.error('Delete failed', err);
-            this.toastr.error('Failed to delete record', 'Error');
-            return of(null);
-          }),
-          takeUntil(this.destroy$),
-        )
-        .subscribe();
+    const found = this.records().find((x) => x._id === id);
+    if (found) {
+      this.openDetailsModal(found);
+      this.openDeleteWarning();
+      return;
     }
   }
 

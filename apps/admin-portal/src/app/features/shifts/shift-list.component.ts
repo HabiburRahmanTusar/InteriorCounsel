@@ -5,12 +5,13 @@ import { catchError, finalize, of, tap } from 'rxjs';
 
 import { ShiftService } from '../../core/services/shift.service';
 import { Shift } from '../../core/models/shift.model';
+import { DeleteConfirmModalComponent } from '../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-shift-list',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, DeleteConfirmModalComponent],
   templateUrl: './shift-list.component.html',
 })
 export class ShiftListComponent implements OnDestroy {
@@ -23,6 +24,9 @@ export class ShiftListComponent implements OnDestroy {
   readonly shifts = signal<Shift[]>([]);
   readonly isModalOpen = signal(false);
   readonly editingShift = signal<Shift | null>(null);
+  readonly detailShift = signal<Shift | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingShift = signal(false);
 
   readonly shiftForm = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -115,26 +119,59 @@ export class ShiftListComponent implements OnDestroy {
       .subscribe();
   }
 
-  deleteShift(id: string) {
-    if (!confirm('Are you sure you want to delete this shift?')) {
-      return;
-    }
+  openDetailsModal(shift: Shift) {
+    this.detailShift.set(shift);
+  }
 
-    this.loading.set(true);
+  closeDetailsModal() {
+    this.detailShift.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get shiftDeleteReminders(): string[] {
+    const s = this.detailShift();
+    if (!s) return [];
+    return [
+      `Shift "${s.name}" (${this.formatTime12Hour(s.startTime)} - ${this.formatTime12Hour(s.endTime)}, Grace: ${s.gracePeriod} mins).`,
+      'Employees assigned to this shift or historical attendance rules using it may be affected.',
+    ];
+  }
+
+  openDeleteWarning() {
+    if (!this.detailShift()) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteShift() {
+    const s = this.detailShift();
+    const id = s?.id || s?._id;
+    if (!id || this.deletingShift()) return;
+    this.deletingShift.set(true);
     this.shiftService
       .remove(id)
       .pipe(
         tap(() => {
+          this.deletingShift.set(false);
+          this.closeDetailsModal();
           this.loadShifts();
         }),
         catchError((err) => {
+          this.deletingShift.set(false);
           console.error('Failed to delete shift', err);
           return of(null);
         }),
-        finalize(() => this.loading.set(false)),
         takeUntil(this.destroy$),
       )
       .subscribe();
+  }
+
+  deleteShift(id: string) {
+    const found = this.shifts().find((x) => (x.id || x._id) === id);
+    if (found) {
+      this.openDetailsModal(found);
+      this.openDeleteWarning();
+      return;
+    }
   }
 
   formatTime12Hour(timeStr: string): string {

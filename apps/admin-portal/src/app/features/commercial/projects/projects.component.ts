@@ -6,6 +6,7 @@ import { CommercialService } from '../../../core/services/commercial.service';
 import { ExportService } from '../../../core/services/export.service';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { takaInWords } from '../billing/billing.component';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 export interface Project {
   _id?: string;
@@ -151,7 +152,7 @@ const INITIAL_PROJECTS: Project[] = [
 @Component({
   selector: 'wfm-projects',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
   templateUrl: './projects.component.html',
 })
 export class ProjectsComponent implements OnInit {
@@ -208,6 +209,10 @@ export class ProjectsComponent implements OnInit {
   readonly showQuotationModal = signal(false);
   readonly showQuotationPaper = signal(false);
   readonly activeQuotation = signal<any | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deleteTargetType = signal<'project' | 'quotation' | null>(null);
+  readonly deleteTargetItem = signal<any | null>(null);
+  readonly deletingTarget = signal(false);
   readonly toastMessage = signal<string | null>(null);
 
   quotationForm: any = {
@@ -449,8 +454,64 @@ export class ProjectsComponent implements OnInit {
     this.showProjectModal.set(false);
   }
 
-  deleteProject(p: Project) {
-    if (confirm(`Are you sure you want to delete project “${p.name}”?`)) {
+  openDeleteProjectWarning(p: Project) {
+    if (!p) return;
+    this.deleteTargetType.set('project');
+    this.deleteTargetItem.set(p);
+    this.showDeleteConfirm.set(true);
+  }
+
+  openDeleteQuotationWarning(q: any) {
+    if (!q) return;
+    this.deleteTargetType.set('quotation');
+    this.deleteTargetItem.set(q);
+    this.showDeleteConfirm.set(true);
+  }
+
+  get deleteTargetLabel(): string {
+    const item = this.deleteTargetItem();
+    if (!item) return '';
+    if (this.deleteTargetType() === 'project') {
+      return `${item.projectId} — ${item.name}`;
+    }
+    return `${item.quotationNumber || 'Quotation'} — ${item.subject || item.projectName || ''}`;
+  }
+
+  get deleteTargetReminders(): string[] {
+    const item = this.deleteTargetItem();
+    if (!item) return [];
+    if (this.deleteTargetType() === 'project') {
+      const list: string[] = [];
+      const qCount = this.projectQuotations().length;
+      const bCount = this.projectInvoices().length;
+      if (qCount > 0) {
+        list.push(`${qCount} quotation(s) are linked to this project.`);
+      }
+      if (bCount > 0) {
+        list.push(`${bCount} Master Sales Bill(s) are connected to this project.`);
+      }
+      if ((item.received || 0) > 0 || (item.spent || 0) > 0) {
+        list.push(`Recorded project financials: Received ৳${Number(item.received || 0).toLocaleString()}, Spent ৳${Number(item.spent || 0).toLocaleString()}.`);
+      }
+      return list;
+    }
+    const list: string[] = [];
+    if (item.projectName) {
+      list.push(`Connected to project "${item.projectName}".`);
+    }
+    if ((item.totalAmount || 0) > 0) {
+      list.push(`Proposal total: ৳${Number(item.totalAmount || 0).toLocaleString()} (Status: ${item.status || 'Draft'}).`);
+    }
+    return list;
+  }
+
+  confirmDeleteTarget() {
+    const type = this.deleteTargetType();
+    const item = this.deleteTargetItem();
+    if (!type || !item || this.deletingTarget()) return;
+
+    if (type === 'project') {
+      const p: Project = item;
       this.projects.update((list) => list.filter((x) => x.projectId !== p.projectId));
       this.saveProjectsLocal();
       if (p._id) {
@@ -460,8 +521,27 @@ export class ProjectsComponent implements OnInit {
         this.mode.set('list');
         this.selectedProject.set(null);
       }
+      this.showDeleteConfirm.set(false);
+      this.deleteTargetItem.set(null);
       this.showToast(`Project “${p.name}” deleted`);
+    } else {
+      const q = item;
+      this.quotations.update((list) => list.filter((x) => x._id !== q._id && x.quotationNumber !== q.quotationNumber));
+      if (q._id) {
+        this.commercialService.deleteQuotation(q._id).subscribe();
+      }
+      if (this.activeQuotation()?._id === q._id || this.activeQuotation()?.quotationNumber === q.quotationNumber) {
+        this.showQuotationPaper.set(false);
+        this.activeQuotation.set(null);
+      }
+      this.showDeleteConfirm.set(false);
+      this.deleteTargetItem.set(null);
+      this.showToast(`Quotation ${q.quotationNumber} deleted`);
     }
+  }
+
+  deleteProject(p: Project) {
+    this.openDeleteProjectWarning(p);
   }
 
   // --- Project Profile Navigation ---
@@ -666,13 +746,7 @@ export class ProjectsComponent implements OnInit {
   }
 
   deleteQuotation(q: any) {
-    if (confirm(`Delete draft quotation ${q.quotationNumber}?`)) {
-      this.quotations.update((list) => list.filter((x) => x._id !== q._id && x.quotationNumber !== q.quotationNumber));
-      if (q._id) {
-        this.commercialService.deleteQuotation(q._id).subscribe();
-      }
-      this.showToast(`Quotation ${q.quotationNumber} deleted`);
-    }
+    this.openDeleteQuotationWarning(q);
   }
 
   exportExcel() {

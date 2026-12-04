@@ -146,7 +146,7 @@
             </tr>
           } @else {
             @for (p of filteredProducts(); track p._id || p.name) {
-              <tr class="hover:bg-slate-50/70 transition">
+              <tr (click)="openDetailsModal(p)" class="hover:bg-amber-50/40 cursor-pointer transition">
                 <td class="py-3 px-4">
                   <div class="font-bold text-slate-900 dark:text-white">{{ p.name }}</div>
                   @if (p.internalRef) {
@@ -179,22 +179,13 @@
                 </td>
                 <td class="py-3 px-4 text-slate-500 uppercase font-semibold text-[11px]">{{ p.unit || 'sft' }}</td>
                 <td class="py-3 px-4 text-center">
-                  <div class="inline-flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      (click)="editProduct(p)"
-                      class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      (click)="deleteProduct(p._id)"
-                      class="px-2.5 py-1 rounded-lg border border-rose-200 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition"
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); editProduct(p)"
+                    class="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                  >
+                    Edit
+                  </button>
                 </td>
               </tr>
             }
@@ -359,7 +350,7 @@
           <button
             type="button"
             (click)="saveProduct()"
-            class="px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600 text-slate-950 font-bold shadow-xs transition"
+            class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-600 shadow-xs transition"
           >
             {{ isEditing() ? 'Update Product' : 'Create Product' }}
           </button>
@@ -367,4 +358,81 @@
       </div>
     </div>
   }
+
+  <!-- Product Details Modal -->
+  @if (showDetailsModal() && detailProduct(); as dp) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="closeDetailsModal()">
+      <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-200" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">{{ dp.name }}</h3>
+            <p class="text-[11px] text-slate-500">{{ dp.category || 'General' }} • {{ dp.productType || 'Storable Product' }}</p>
+          </div>
+          <button type="button" (click)="closeDetailsModal()" class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Internal Ref / SKU</div>
+            <div class="font-semibold text-slate-800 mt-0.5 font-mono">{{ dp.internalRef || dp.barcode || '—' }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Stock On Hand</div>
+            <div class="font-bold text-slate-900 mt-0.5">{{ dp.stockQuantity ?? 0 }} {{ dp.unit || 'pcs' }} <span class="text-[10px] font-normal text-slate-400">(Alert &le; {{ dp.minStockAlert ?? 5 }})</span></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Cost Price</div>
+            <div class="font-bold text-slate-800 mt-0.5">৳{{ (dp.cost || 0) | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-100">
+            <div class="text-[10px] font-bold uppercase text-amber-700">Sales Price</div>
+            <div class="font-bold text-amber-800 mt-0.5">৳{{ (dp.salesPrice || 0) | number:'1.2-2' }}</div>
+          </div>
+        </div>
+
+        @if (dp.notes) {
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+            <div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Notes</div>
+            <p class="text-slate-700">{{ dp.notes }}</p>
+          </div>
+        }
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            (click)="closeDetailsModal(); editProduct(dp)"
+            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer"
+          >
+            Edit Product
+          </button>
+          <button
+            type="button"
+            (click)="openDeleteWarning()"
+            class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200 transition cursor-pointer"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            (click)="closeDetailsModal()"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <wfm-delete-confirm-modal
+    [open]="showDeleteConfirm()"
+    title="Delete Product Confirmation"
+    [itemLabel]="detailProduct()?.name || ''"
+    description="Deleting this inventory item permanently removes it from the product catalog."
+    [reminders]="productDeleteReminders"
+    [deleting]="deletingProduct()"
+    confirmLabel="Yes, Delete Product"
+    (cancel)="showDeleteConfirm.set(false)"
+    (confirm)="confirmDeleteProduct()"
+  />
 </div>

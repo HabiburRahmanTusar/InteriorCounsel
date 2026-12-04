@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RbacService, RbacRole, RbacUser, MenuGroup } from '../../core/services/rbac.service';
 import { EmployeeService } from '../../core/services/employee.service';
+import { DeleteConfirmModalComponent } from '../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-access-control',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
   templateUrl: './access-control.component.html',
 })
 export class AccessControlComponent implements OnInit {
@@ -24,6 +25,11 @@ export class AccessControlComponent implements OnInit {
   // Modals
   readonly showUserModal = signal(false);
   readonly showRoleModal = signal(false);
+  readonly detailUser = signal<RbacUser | null>(null);
+  readonly detailRole = signal<RbacRole | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deleteTargetType = signal<'user' | 'role' | null>(null);
+  readonly deletingTarget = signal(false);
   readonly toastMessage = signal<string | null>(null);
 
   // User Form Model
@@ -178,13 +184,113 @@ export class AccessControlComponent implements OnInit {
     });
   }
 
-  deleteUser(u: RbacUser) {
-    if (confirm(`Are you sure you want to remove user "${u.name}"?`)) {
+  openUserDetails(u: RbacUser) {
+    this.detailUser.set(u);
+  }
+
+  closeUserDetails() {
+    this.detailUser.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  openRoleDetails(r: RbacRole) {
+    this.detailRole.set(r);
+  }
+
+  closeRoleDetails() {
+    this.detailRole.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  openDeleteUserWarning() {
+    const u = this.detailUser();
+    if (!u || u.role === 'Super Admin') return;
+    this.deleteTargetType.set('user');
+    this.showDeleteConfirm.set(true);
+  }
+
+  openDeleteRoleWarning() {
+    const r = this.detailRole();
+    if (!r || r.name === 'Super Admin' || r.isSystem) return;
+    this.deleteTargetType.set('role');
+    this.showDeleteConfirm.set(true);
+  }
+
+  get deleteTargetBlocked(): boolean {
+    if (this.deleteTargetType() !== 'role') return false;
+    const r = this.detailRole();
+    return !!r && this.getUsersCountForRole(r.name) > 0;
+  }
+
+  get deleteTargetLabel(): string {
+    if (this.deleteTargetType() === 'user') {
+      const u = this.detailUser();
+      return u ? `${u.name} (${u.email})` : '';
+    }
+    const r = this.detailRole();
+    return r ? `Role: ${r.name}` : '';
+  }
+
+  get deleteTargetReminders(): string[] {
+    if (this.deleteTargetType() === 'user') {
+      const u = this.detailUser();
+      if (!u) return [];
+      const list = [`Assigned Role: ${u.role} (Status: ${u.status}).`];
+      if (u.menus && u.menus.length > 0) {
+        list.push(`This user has ${u.menus.length} custom menu override permission(s).`);
+      }
+      return list;
+    }
+    const r = this.detailRole();
+    if (!r) return [];
+    const usersCount = this.getUsersCountForRole(r.name);
+    const list = [`This role defines ${(r.menus || []).length} menu permission(s).`];
+    if (usersCount > 0) {
+      list.push(`${usersCount} user(s) are currently assigned to this role. Reassign those users before deleting.`);
+    }
+    return list;
+  }
+
+  confirmDeleteTarget() {
+    const type = this.deleteTargetType();
+    if (!type || this.deletingTarget() || this.deleteTargetBlocked) return;
+
+    if (type === 'user') {
+      const u = this.detailUser();
+      if (!u) return;
+      this.deletingTarget.set(true);
       this.rbacService.deleteUser(u.id).subscribe({
-        next: () => this.showToast(`User "${u.name}" removed`),
-        error: () => alert('Failed to remove user'),
+        next: () => {
+          this.deletingTarget.set(false);
+          this.closeUserDetails();
+          this.showToast(`User "${u.name}" removed`);
+        },
+        error: () => {
+          this.deletingTarget.set(false);
+          alert('Failed to remove user');
+        },
+      });
+    } else {
+      const r = this.detailRole();
+      if (!r) return;
+      this.deletingTarget.set(true);
+      this.rbacService.deleteRole(r.name).subscribe({
+        next: () => {
+          this.deletingTarget.set(false);
+          this.closeRoleDetails();
+          this.showToast(`Role "${r.name}" deleted`);
+        },
+        error: () => {
+          this.deletingTarget.set(false);
+          alert('Failed to delete role');
+        },
       });
     }
+  }
+
+  deleteUser(u: RbacUser) {
+    this.openUserDetails(u);
+    this.openDeleteUserWarning();
   }
 
   // --- Roles Tab Logic ---
@@ -267,13 +373,8 @@ export class AccessControlComponent implements OnInit {
       alert('Super Admin cannot be deleted');
       return;
     }
-
-    if (confirm(`Are you sure you want to delete role "${r.name}"? Users with this role will lose their assigned menus.`)) {
-      this.rbacService.deleteRole(r.name).subscribe({
-        next: () => this.showToast(`Role "${r.name}" deleted`),
-        error: () => alert('Failed to delete role'),
-      });
-    }
+    this.openRoleDetails(r);
+    this.openDeleteRoleWarning();
   }
 
   getUsersCountForRole(roleName: string): number {

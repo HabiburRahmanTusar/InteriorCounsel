@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { AttendanceService } from '../../../core/services/attendance.service';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { ExportService } from '../../../core/services/export.service';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 export interface ManualEntry {
   id?: string;
@@ -24,7 +25,7 @@ const LOCAL_STORAGE_KEY = 'ic_erp_manual_attendance';
 @Component({
   selector: 'wfm-manual-attendance',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, DeleteConfirmModalComponent],
   templateUrl: './manual-attendance.component.html',
 })
 export class ManualAttendanceComponent implements OnInit {
@@ -36,6 +37,9 @@ export class ManualAttendanceComponent implements OnInit {
   readonly manualEntries = signal<ManualEntry[]>([]);
   readonly filterEmployee = signal<string>('');
   readonly toastMessage = signal<string | null>(null);
+  readonly detailEntry = signal<ManualEntry | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingEntry = signal(false);
 
   // Form State
   todayIso = new Date().toISOString().slice(0, 10);
@@ -297,22 +301,61 @@ export class ManualAttendanceComponent implements OnInit {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  deleteEntry(entry: ManualEntry) {
-    if (confirm(`Remove manual attendance record for ${entry.name} on ${entry.date}?`)) {
-      this.manualEntries.update((list) =>
-        list.filter((m) => !(m.empId === entry.empId && m.date === entry.date))
-      );
-      this.saveLocal();
+  openDetailsModal(entry: ManualEntry) {
+    if (!entry) return;
+    this.detailEntry.set(entry);
+  }
 
-      if (entry.id) {
-        this.attendanceService.deleteManual(entry.id).subscribe({
-          next: () => this.showToast('Attendance record deleted'),
-          error: () => this.showToast('Record removed'),
-        });
-      } else {
-        this.showToast('Record removed');
-      }
+  closeDetailsModal() {
+    this.detailEntry.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get entryDeleteReminders(): string[] {
+    const e = this.detailEntry();
+    if (!e) return [];
+    return [
+      `Attendance record for "${e.name}" (${e.empId}) on ${e.date} (${e.status}).`,
+      'Deleting this entry removes the attendance log and may affect monthly attendance & salary calculations.',
+    ];
+  }
+
+  openDeleteWarning() {
+    if (!this.detailEntry()) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteEntry() {
+    const entry = this.detailEntry();
+    if (!entry || this.deletingEntry()) return;
+    this.manualEntries.update((list) =>
+      list.filter((m) => !(m.empId === entry.empId && m.date === entry.date))
+    );
+    this.saveLocal();
+
+    if (entry.id) {
+      this.deletingEntry.set(true);
+      this.attendanceService.deleteManual(entry.id).subscribe({
+        next: () => {
+          this.deletingEntry.set(false);
+          this.closeDetailsModal();
+          this.showToast('Attendance record deleted');
+        },
+        error: () => {
+          this.deletingEntry.set(false);
+          this.closeDetailsModal();
+          this.showToast('Record removed');
+        },
+      });
+    } else {
+      this.closeDetailsModal();
+      this.showToast('Record removed');
     }
+  }
+
+  deleteEntry(entry: ManualEntry) {
+    this.openDetailsModal(entry);
+    this.openDeleteWarning();
   }
 
   readonly filteredEntries = computed(() => {

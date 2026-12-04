@@ -5,11 +5,12 @@ import { ToastrService } from 'ngx-toastr';
 import { CommercialService } from '../../../core/services/commercial.service';
 import { ExportService } from '../../../core/services/export.service';
 import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-vendors',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
   templateUrl: './vendors.component.html',
 })
 export class VendorsComponent implements OnInit {
@@ -30,6 +31,8 @@ export class VendorsComponent implements OnInit {
   readonly showDetailsModal = signal(false);
   readonly selectedVendorDetails = signal<any | null>(null);
   readonly loadingDetails = signal(false);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingVendor = signal(false);
   readonly activeVendor = signal<any | null>(null);
   readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
 
@@ -347,6 +350,47 @@ export class VendorsComponent implements OnInit {
   closeDetailsModal() {
     this.showDetailsModal.set(false);
     this.selectedVendorDetails.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get vendorDeleteReminders(): string[] {
+    const v = this.selectedVendorDetails();
+    if (!v) return [];
+    const list: string[] = [];
+    const billsCount = v.vendorBills?.length || 0;
+    const paid = v.totalPaid || 0;
+    const purchased = this.getVendorNetPurchased(v);
+    if (billsCount > 0 || purchased > 0) {
+      list.push(`This supplier has ${billsCount} linked purchase bill(s) totaling ৳${purchased.toLocaleString()} and ৳${Number(paid).toLocaleString()} paid.`);
+    }
+    if ((v.discounts || []).length > 0) {
+      list.push(`${v.discounts.length} supplier discount record(s) are associated with this vendor.`);
+    }
+    return list;
+  }
+
+  openDeleteWarning() {
+    if (!this.selectedVendorDetails()?._id) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteVendor() {
+    const v = this.selectedVendorDetails();
+    const id = v?._id || v?.id;
+    if (!id || this.deletingVendor()) return;
+    this.deletingVendor.set(true);
+    this.commercialService.deleteVendor(id).subscribe({
+      next: () => {
+        this.deletingVendor.set(false);
+        this.closeDetailsModal();
+        this.toastr.success(`Supplier "${v.name}" deleted`, 'Deleted');
+        this.loadVendors();
+      },
+      error: (err) => {
+        this.deletingVendor.set(false);
+        this.toastr.error(err?.error?.message || 'Failed to delete supplier', 'Error');
+      },
+    });
   }
 
   openDiscountModal(vendor: any) {

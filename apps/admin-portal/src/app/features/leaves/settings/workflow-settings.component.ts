@@ -5,12 +5,13 @@ import { ToastrService } from 'ngx-toastr';
 import { Subject, of } from 'rxjs';
 import { catchError, finalize, tap, takeUntil } from 'rxjs/operators';
 import { ApprovalWorkflowService, ApprovalWorkflow, ApprovalStage } from '../../../core/services/approval-workflow.service';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-workflow-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
   templateUrl: './workflow-settings.component.html',
 })
 export class WorkflowSettingsComponent implements OnInit, OnDestroy {
@@ -25,6 +26,9 @@ export class WorkflowSettingsComponent implements OnInit, OnDestroy {
 
   // Modal or Edit state
   showEditModal = signal(false);
+  detailWorkflow = signal<ApprovalWorkflow | null>(null);
+  showDeleteConfirm = signal(false);
+  deletingWorkflow = signal(false);
   editWorkflow = signal<Partial<ApprovalWorkflow>>({
     applicantRole: 'employee',
     stages: [],
@@ -151,21 +155,52 @@ export class WorkflowSettingsComponent implements OnInit, OnDestroy {
     ).subscribe();
   }
 
+  openDetailsModal(wf: ApprovalWorkflow) {
+    this.detailWorkflow.set(wf);
+  }
+
+  closeDetailsModal() {
+    this.detailWorkflow.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get workflowDeleteReminders(): string[] {
+    const wf = this.detailWorkflow();
+    if (!wf) return [];
+    return [
+      `This workflow defines ${wf.stages?.length || 0} approval stage(s) for "${wf.applicantRole}" applicants.`,
+      'Pending or future leave requests from employees with this role rely on this approval routing.',
+    ];
+  }
+
+  openDeleteWarning() {
+    if (!this.detailWorkflow()?._id) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteWorkflow() {
+    const wf = this.detailWorkflow();
+    if (!wf?._id || this.deletingWorkflow()) return;
+    this.deletingWorkflow.set(true);
+    this.workflowService.deleteWorkflow(wf._id).pipe(
+      tap(() => {
+        this.deletingWorkflow.set(false);
+        this.closeDetailsModal();
+        this.toastr.success('Approval workflow deleted');
+        this.loadData();
+      }),
+      catchError(() => {
+        this.deletingWorkflow.set(false);
+        this.toastr.error('Failed to delete workflow');
+        return of(null);
+      }),
+      takeUntil(this.destroy$)
+    ).subscribe();
+  }
+
   deleteWorkflow(wf: ApprovalWorkflow) {
-    if (!wf._id) return;
-    if (confirm(`Are you sure you want to delete the workflow for role: ${wf.applicantRole}?`)) {
-      this.workflowService.deleteWorkflow(wf._id).pipe(
-        tap(() => {
-          this.toastr.success('Approval workflow deleted');
-          this.loadData();
-        }),
-        catchError(err => {
-          this.toastr.error('Failed to delete workflow');
-          return of(null);
-        }),
-        takeUntil(this.destroy$)
-      ).subscribe();
-    }
+    this.openDetailsModal(wf);
+    this.openDeleteWarning();
   }
 
   capitalize(val: string): string {

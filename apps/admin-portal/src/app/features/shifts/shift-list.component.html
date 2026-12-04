@@ -74,7 +74,7 @@
             </tr>
           } @else {
             @for (shift of shifts(); track shift.id || shift._id) {
-              <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+              <tr (click)="openDetailsModal(shift)" class="border-b border-slate-100 hover:bg-amber-50/40 cursor-pointer transition-colors">
                 <td class="px-6 py-4 text-sm font-medium text-slate-900">{{ shift.name }}</td>
                 <td class="px-6 py-4 text-sm text-slate-700">
                   {{ formatTime12Hour(shift.startTime) }}
@@ -84,20 +84,12 @@
                 </td>
                 <td class="px-6 py-4 text-sm text-slate-700">{{ shift.gracePeriod }}</td>
                 <td class="px-6 py-4 text-right text-sm">
-                  <div class="flex justify-end gap-3">
-                    <button
-                      (click)="openEditModal(shift)"
-                      class="btn-link-outline btn-link-outline-indigo"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      (click)="deleteShift(shift.id || shift._id!)"
-                      class="btn-link-outline btn-link-outline-rose"
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  <button
+                    (click)="$event.stopPropagation(); openEditModal(shift)"
+                    class="btn-link-outline btn-link-outline-amber"
+                  >
+                    Edit
+                  </button>
                 </td>
               </tr>
             }
@@ -213,3 +205,69 @@
     </div>
   </div>
 }
+
+<!-- Shift Details Modal -->
+@if (detailShift(); as ds) {
+  <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="closeDetailsModal()">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-200" (click)="$event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">{{ ds.name }}</h3>
+          <p class="text-[11px] text-slate-500">Work Shift Configuration</p>
+        </div>
+        <button type="button" (click)="closeDetailsModal()" class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Start Time</div>
+          <div class="font-bold text-slate-900 mt-0.5">{{ formatTime12Hour(ds.startTime) }}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-[10px] font-bold uppercase text-slate-400">End Time</div>
+          <div class="font-bold text-slate-900 mt-0.5">{{ formatTime12Hour(ds.endTime) }}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Grace Period</div>
+          <div class="font-bold text-slate-900 mt-0.5">{{ ds.gracePeriod }} min</div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button
+          type="button"
+          (click)="closeDetailsModal(); openEditModal(ds)"
+          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer"
+        >
+          Edit Shift
+        </button>
+        <button
+          type="button"
+          (click)="openDeleteWarning()"
+          class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition cursor-pointer"
+        >
+          Delete
+        </button>
+        <button
+          type="button"
+          (click)="closeDetailsModal()"
+          class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<wfm-delete-confirm-modal
+  [open]="showDeleteConfirm()"
+  title="Delete Shift Confirmation"
+  [itemLabel]="detailShift()?.name || ''"
+  description="Deleting this shift permanently removes the shift schedule definition."
+  [reminders]="shiftDeleteReminders"
+  [deleting]="deletingShift()"
+  confirmLabel="Yes, Delete Shift"
+  (cancel)="showDeleteConfirm.set(false)"
+  (confirm)="confirmDeleteShift()"
+/>

@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CommercialService } from '../../../core/services/commercial.service';
 import { ExportService } from '../../../core/services/export.service';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-inventory',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
   templateUrl: './inventory.component.html',
 })
 export class InventoryComponent implements OnInit {
@@ -19,6 +20,10 @@ export class InventoryComponent implements OnInit {
   readonly showModal = signal(false);
   readonly isEditing = signal(false);
   readonly currentId = signal<string | null>(null);
+  readonly showDetailsModal = signal(false);
+  readonly detailProduct = signal<any | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingProduct = signal(false);
 
   searchQuery = '';
   selectedCategory = 'All';
@@ -162,13 +167,62 @@ export class InventoryComponent implements OnInit {
     }
   }
 
-  deleteProduct(id: string) {
-    if (confirm('Are you sure you want to delete this product?')) {
-      this.commercialService.deleteProduct(id).subscribe({
-        next: () => this.loadProducts(),
-        error: (err) => alert(err?.error?.message || 'Failed to delete product'),
-      });
+  openDetailsModal(p: any) {
+    if (!p) return;
+    this.detailProduct.set(p);
+    this.showDetailsModal.set(true);
+  }
+
+  closeDetailsModal() {
+    this.showDetailsModal.set(false);
+    this.detailProduct.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get productDeleteReminders(): string[] {
+    const p = this.detailProduct();
+    if (!p) return [];
+    const list: string[] = [];
+    if ((p.stockQuantity || 0) > 0) {
+      list.push(`Current stock on hand is ${p.stockQuantity} ${p.unit || 'pcs'} (estimated stock value ৳${((p.cost || p.salesPrice || 0) * (p.stockQuantity || 0)).toLocaleString()}).`);
     }
+    list.push('This item may be referenced inside existing Master Sales Bills, Quotations, or Vendor Purchase Bills.');
+    return list;
+  }
+
+  openDeleteWarning() {
+    if (!this.detailProduct()?._id) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteProduct() {
+    const p = this.detailProduct();
+    if (!p?._id || this.deletingProduct()) return;
+    this.deletingProduct.set(true);
+    this.commercialService.deleteProduct(p._id).subscribe({
+      next: () => {
+        this.deletingProduct.set(false);
+        this.closeDetailsModal();
+        this.loadProducts();
+      },
+      error: (err) => {
+        this.deletingProduct.set(false);
+        alert(err?.error?.message || 'Failed to delete product');
+      },
+    });
+  }
+
+  deleteProduct(id: string) {
+    const found = this.products().find((x) => x._id === id);
+    if (found) {
+      this.openDetailsModal(found);
+      this.openDeleteWarning();
+      return;
+    }
+    this.commercialService.deleteProduct(id).subscribe({
+      next: () => this.loadProducts(),
+      error: (err) => alert(err?.error?.message || 'Failed to delete product'),
+    });
   }
 
   exportExcel() {

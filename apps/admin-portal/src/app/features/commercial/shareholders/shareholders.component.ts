@@ -6,11 +6,12 @@ import { CommercialService } from '../../../core/services/commercial.service';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { ExportService } from '../../../core/services/export.service';
 import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-shareholders',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, DeleteConfirmModalComponent],
   templateUrl: './shareholders.component.html',
 })
 export class ShareholdersComponent implements OnInit {
@@ -37,6 +38,8 @@ export class ShareholdersComponent implements OnInit {
   readonly showBreakdownDetails = signal(true);
   readonly showDisburseConfirmModal = signal(false);
   readonly activeWallet = signal<any | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingShareholder = signal(false);
 
   readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
   isMobileValid(val: string, required = false): boolean {
@@ -248,20 +251,46 @@ export class ShareholdersComponent implements OnInit {
     });
   }
 
-  removeShareholder(wallet: any) {
-    const name = wallet.shareholderId?.name || 'this shareholder';
-    if (!confirm(`Are you sure you want to deactivate shareholder account for ${name}?`)) {
-      return;
+  get shareholderDeleteReminders(): string[] {
+    const w = this.activeWallet();
+    if (!w) return [];
+    const list: string[] = [];
+    if ((w.totalDistributed || 0) > 0 || (w.totalWithdrawn || 0) > 0 || (w.currentBalance || 0) > 0) {
+      list.push(`Equity balance: ৳${Number(w.currentBalance || 0).toLocaleString()} (Distributed: ৳${Number(w.totalDistributed || 0).toLocaleString()}, Withdrawn: ৳${Number(w.totalWithdrawn || 0).toLocaleString()}).`);
+      list.push('This shareholder holds ' + (w.sharePercentage || 0) + '% equity share and wallet transaction history.');
     }
+    return list;
+  }
 
+  openDeleteWarning() {
+    if (!this.activeWallet()) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmRemoveShareholder() {
+    const wallet = this.activeWallet();
+    if (!wallet || this.deletingShareholder()) return;
     const id = wallet.shareholderId?._id || wallet.shareholderId;
+    this.deletingShareholder.set(true);
     this.commercialService.removeShareholder(id).subscribe({
       next: () => {
+        this.deletingShareholder.set(false);
+        this.showDeleteConfirm.set(false);
+        this.showLedgerModal.set(false);
+        this.activeWallet.set(null);
         this.loadData();
         this.loadMonthlyProfit();
       },
-      error: (err) => alert(err?.error?.message || 'Failed to remove shareholder'),
+      error: (err) => {
+        this.deletingShareholder.set(false);
+        alert(err?.error?.message || 'Failed to remove shareholder');
+      },
     });
+  }
+
+  removeShareholder(wallet: any) {
+    this.openLedger(wallet);
+    this.openDeleteWarning();
   }
 
   openLedger(wallet: any) {

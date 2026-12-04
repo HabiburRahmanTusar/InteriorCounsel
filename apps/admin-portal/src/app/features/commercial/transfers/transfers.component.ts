@@ -2,11 +2,12 @@ import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CommercialService } from '../../../core/services/commercial.service';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-transfers',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
   templateUrl: './transfers.component.html',
 })
 export class TransfersComponent implements OnInit {
@@ -15,6 +16,10 @@ export class TransfersComponent implements OnInit {
   readonly transfers = signal<any[]>([]);
   readonly loading = signal(false);
   readonly showModal = signal(false);
+  readonly showDetailsModal = signal(false);
+  readonly detailTransfer = signal<any | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingTransfer = signal(false);
 
   searchQuery = '';
 
@@ -113,12 +118,59 @@ export class TransfersComponent implements OnInit {
     });
   }
 
+  openDetailsModal(t: any) {
+    if (!t) return;
+    this.detailTransfer.set(t);
+    this.showDetailsModal.set(true);
+  }
+
+  closeDetailsModal() {
+    this.showDetailsModal.set(false);
+    this.detailTransfer.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get transferDeleteReminders(): string[] {
+    const t = this.detailTransfer();
+    if (!t) return [];
+    return [
+      `This transfer moved ৳${Number(t.amount || 0).toLocaleString()} from "${t.transferFrom}" to "${t.transferTo}".`,
+      'Deleting it will remove this contra entry from internal cash/bank movement logs.',
+    ];
+  }
+
+  openDeleteWarning() {
+    if (!this.detailTransfer()?._id) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteTransfer() {
+    const t = this.detailTransfer();
+    if (!t?._id || this.deletingTransfer()) return;
+    this.deletingTransfer.set(true);
+    this.commercialService.deleteTransfer(t._id).subscribe({
+      next: () => {
+        this.deletingTransfer.set(false);
+        this.closeDetailsModal();
+        this.loadTransfers();
+      },
+      error: (err) => {
+        this.deletingTransfer.set(false);
+        alert(err?.error?.message || 'Failed to delete transfer record');
+      },
+    });
+  }
+
   deleteTransfer(id: string) {
-    if (confirm('Are you sure you want to delete this transfer record?')) {
-      this.commercialService.deleteTransfer(id).subscribe({
-        next: () => this.loadTransfers(),
-        error: (err) => alert(err?.error?.message || 'Failed to delete transfer record'),
-      });
+    const found = this.transfers().find((x) => x._id === id);
+    if (found) {
+      this.openDetailsModal(found);
+      this.openDeleteWarning();
+      return;
     }
+    this.commercialService.deleteTransfer(id).subscribe({
+      next: () => this.loadTransfers(),
+      error: (err) => alert(err?.error?.message || 'Failed to delete transfer record'),
+    });
   }
 }

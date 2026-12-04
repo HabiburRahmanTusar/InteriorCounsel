@@ -9,11 +9,12 @@ import { EmployeeService } from '../../../core/services/employee.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ExportService } from '../../../core/services/export.service';
 import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-cash-flow',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
   templateUrl: './cash-flow.component.html',
 })
 export class CashFlowComponent implements OnInit {
@@ -43,6 +44,8 @@ export class CashFlowComponent implements OnInit {
   readonly detailModalType = signal<'in' | 'out' | null>(null);
   readonly selectedDetailItem = signal<any | null>(null);
   readonly detailVendorBill = signal<any | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingRecord = signal(false);
 
   // Data helpers
   readonly clients = signal<any[]>([]);
@@ -544,6 +547,66 @@ export class CashFlowComponent implements OnInit {
     this.detailModalType.set(null);
     this.selectedDetailItem.set(null);
     this.detailVendorBill.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get detailDeleteReminders(): string[] {
+    const item = this.selectedDetailItem();
+    const type = this.detailModalType();
+    if (!item || !type) return [];
+    const reminders: string[] = [];
+    if (type === 'in') {
+      if (item.billId?.billNumber || item.billNumber) {
+        reminders.push(`Connected to Master Bill #${item.billId?.billNumber || item.billNumber}. Deleting this receipt will recalculate the bill's received & due totals.`);
+      }
+      if (item.customerId?.name || item.customerName) {
+        reminders.push(`Customer ledger balance for "${item.customerId?.name || item.customerName}" will be updated automatically.`);
+      }
+    } else {
+      if (item.billId?.billNumber) {
+        reminders.push(`Connected to Master Bill #${item.billId.billNumber}. Project cost & cash-out totals will be recalculated.`);
+      }
+      if (item.vendorBillId?.billRef || item.vendorBillId) {
+        reminders.push(`Connected to Vendor Purchase Bill${item.vendorBillId?.billRef ? ' (Ref: ' + item.vendorBillId.billRef + ')' : ''}. Paid & due vendor balances will be reversed.`);
+      }
+      if (item.vendorId?.name || item.beneficiaryName) {
+        reminders.push(`Payee / supplier balance for "${item.vendorId?.name || item.beneficiaryName}" will be adjusted.`);
+      }
+    }
+    return reminders;
+  }
+
+  openDeleteDetailWarning() {
+    if (!this.selectedDetailItem()?._id) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteDetailItem() {
+    const item = this.selectedDetailItem();
+    const type = this.detailModalType();
+    if (!item?._id || !type || this.deletingRecord()) return;
+    this.deletingRecord.set(true);
+
+    const obs$ =
+      type === 'in'
+        ? this.commercialService.deleteCashIn(item._id)
+        : this.commercialService.deleteCashOut(item._id);
+
+    obs$.subscribe({
+      next: () => {
+        this.deletingRecord.set(false);
+        this.showDeleteConfirm.set(false);
+        const label = type === 'in' ? item.receiptNumber : item.voucherNumber;
+        this.closeDetailModal();
+        this.toastr.success(`${label || 'Record'} deleted successfully`, 'Deleted');
+        this.loadData();
+      },
+      error: (err) => {
+        this.deletingRecord.set(false);
+        console.error(err);
+        this.toastr.error(err?.error?.message || 'Failed to delete transaction record', 'Error');
+      },
+    });
   }
 
   formatExpenseType(type: string): string {
@@ -1082,26 +1145,8 @@ export class CashFlowComponent implements OnInit {
 
   deleteCashOutItem(item: any) {
     if (!item?._id) return;
-    if (
-      !confirm(
-        `Delete disbursement voucher ${item.voucherNumber} (৳${Number(item.amount || 0).toLocaleString()})? Linked bill balances will be recalculated.`
-      )
-    ) {
-      return;
-    }
-    this.commercialService.deleteCashOut(item._id).subscribe({
-      next: () => {
-        if (this.selectedDetailItem()?._id === item._id) {
-          this.closeDetailModal();
-        }
-        this.toastr.success(`Voucher ${item.voucherNumber} deleted successfully`, 'Deleted');
-        this.loadData();
-      },
-      error: (err) => {
-        console.error(err);
-        this.toastr.error(err?.error?.message || 'Failed to delete Cash Out record', 'Error');
-      },
-    });
+    this.openCashOutDetail(item);
+    this.openDeleteDetailWarning();
   }
 
   exportCashInExcel() {

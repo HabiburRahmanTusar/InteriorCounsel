@@ -17,7 +17,7 @@
     <div class="flex items-center gap-2 text-xs font-semibold text-slate-400">
       <span>System</span>
       <span>/</span>
-      <span class="text-blue-600 font-bold">Access Control</span>
+      <span class="text-amber-600 font-bold">Access Control</span>
     </div>
 
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
@@ -33,7 +33,7 @@
           <button
             type="button"
             (click)="openAddUserModal()"
-            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 shadow-sm transition"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-600 shadow-sm transition cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -44,7 +44,7 @@
           <button
             type="button"
             (click)="openAddRoleModal()"
-            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 shadow-sm transition"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-600 shadow-sm transition cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -61,8 +61,8 @@
     <button
       type="button"
       (click)="activeTab.set('users')"
-      [class.border-blue-600]="activeTab() === 'users'"
-      [class.text-blue-600]="activeTab() === 'users'"
+      [class.border-amber-500]="activeTab() === 'users'"
+      [class.text-amber-600]="activeTab() === 'users'"
       [class.font-bold]="activeTab() === 'users'"
       class="px-5 py-3 text-xs font-semibold text-slate-500 border-b-2 border-transparent hover:text-slate-800 transition -mb-px flex items-center gap-2"
     >
@@ -75,8 +75,8 @@
     <button
       type="button"
       (click)="activeTab.set('roles')"
-      [class.border-blue-600]="activeTab() === 'roles'"
-      [class.text-blue-600]="activeTab() === 'roles'"
+      [class.border-amber-500]="activeTab() === 'roles'"
+      [class.text-amber-600]="activeTab() === 'roles'"
       [class.font-bold]="activeTab() === 'roles'"
       class="px-5 py-3 text-xs font-semibold text-slate-500 border-b-2 border-transparent hover:text-slate-800 transition -mb-px flex items-center gap-2"
     >
@@ -106,10 +106,10 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             @for (u of users(); track u.id) {
-              <tr class="hover:bg-slate-50/50 transition">
+              <tr (click)="openUserDetails(u)" class="hover:bg-amber-50/40 cursor-pointer transition">
                 <td class="py-3 px-4 font-bold text-slate-900">
                   <div class="flex items-center gap-2.5">
-                    <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 font-extrabold flex items-center justify-center text-xs">
+                    <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 font-extrabold flex items-center justify-center text-xs">
                       {{ (u.name || 'U').slice(0, 1).toUpperCase() }}
                     </div>
                     <div>
@@ -136,7 +136,7 @@
                       Custom ({{ u.menus.length }})
                     </span>
                   } @else {
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
                       By role
                     </span>
                   }
@@ -158,30 +158,16 @@
                   </span>
                 </td>
                 <td class="py-3 px-4 text-center whitespace-nowrap">
-                  <div class="inline-flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      (click)="openEditUserModal(u)"
-                      class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition"
-                      title="Edit User"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
-                    </button>
-                    @if (u.role !== 'Super Admin') {
-                      <button
-                        type="button"
-                        (click)="deleteUser(u)"
-                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                        title="Delete User"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
-                    }
-                  </div>
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); openEditUserModal(u)"
+                    class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition cursor-pointer"
+                    title="Edit User"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                  </button>
                 </td>
               </tr>
             }
@@ -208,7 +194,7 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             @for (r of roles(); track r.name) {
-              <tr class="hover:bg-slate-50/50 transition">
+              <tr (click)="openRoleDetails(r)" class="hover:bg-amber-50/40 cursor-pointer transition">
                 <td class="py-3 px-4 font-bold text-slate-900">
                   <div class="flex items-center gap-2">
                     <span>{{ r.name }}</span>
@@ -232,30 +218,16 @@
                   }
                 </td>
                 <td class="py-3 px-4 text-center whitespace-nowrap">
-                  <div class="inline-flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      (click)="openEditRoleModal(r)"
-                      class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition"
-                      [title]="r.all ? 'View Permissions' : 'Edit Role'"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
-                    </button>
-                    @if (r.name !== 'Super Admin' && !r.isSystem) {
-                      <button
-                        type="button"
-                        (click)="deleteRole(r)"
-                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                        title="Delete Role"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
-                    }
-                  </div>
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); openEditRoleModal(r)"
+                    class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition cursor-pointer"
+                    [title]="r.all ? 'View Permissions' : 'Edit Role'"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                  </button>
                 </td>
               </tr>
             }
@@ -287,7 +259,7 @@
                 type="text"
                 list="empSuggestions"
                 [(ngModel)]="userForm.name"
-                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:border-blue-500 focus:outline-none"
+                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:border-amber-500 focus:outline-none"
                 placeholder="e.g. Ruhul Amin"
               />
               <datalist id="empSuggestions">
@@ -303,7 +275,7 @@
               <input
                 type="email"
                 [(ngModel)]="userForm.email"
-                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:border-blue-500 focus:outline-none"
+                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:border-amber-500 focus:outline-none"
                 placeholder="e.g. user@interiorcounsel.com"
               />
             </div>
@@ -316,7 +288,7 @@
               <input
                 type="password"
                 [(ngModel)]="userForm.password"
-                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:border-blue-500 focus:outline-none"
+                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:border-amber-500 focus:outline-none"
                 placeholder="******"
               />
             </div>
@@ -327,7 +299,7 @@
               <select
                 [(ngModel)]="userForm.role"
                 (change)="onUserRoleChange()"
-                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 bg-white focus:border-blue-500 focus:outline-none"
+                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 bg-white focus:border-amber-500 focus:outline-none"
               >
                 @for (r of roles(); track r.name) {
                   <option [value]="r.name">{{ r.name }}</option>
@@ -340,7 +312,7 @@
               <label class="block text-xs font-bold text-slate-700 mb-1">Account Status</label>
               <select
                 [(ngModel)]="userForm.status"
-                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 bg-white focus:border-blue-500 focus:outline-none"
+                class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 bg-white focus:border-amber-500 focus:outline-none"
               >
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
@@ -355,7 +327,7 @@
                 type="checkbox"
                 [(ngModel)]="userForm.hasCustomMenus"
                 (change)="toggleUserCustomMenus()"
-                class="rounded text-blue-600 focus:ring-blue-500"
+                class="rounded text-amber-600 focus:ring-amber-500"
               />
               <span class="text-xs font-bold text-slate-800">
                 Custom menu access for this user <span class="text-slate-400 font-normal">(overrides the role's default menus)</span>
@@ -387,7 +359,7 @@
                           type="checkbox"
                           [checked]="isMenuCheckedForUser(it.id)"
                           (change)="toggleMenuForUser(it.id, grp)"
-                          class="rounded text-blue-600 focus:ring-blue-500 mt-0.5"
+                          class="rounded text-amber-600 focus:ring-amber-500 mt-0.5"
                         />
                         <span class="text-slate-700 font-medium">{{ it.label }}</span>
                       </label>
@@ -410,7 +382,7 @@
           <button
             type="button"
             (click)="saveUser()"
-            class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm transition"
+            class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-600 shadow-sm transition cursor-pointer"
           >
             Save User
           </button>
@@ -440,7 +412,7 @@
               type="text"
               [(ngModel)]="roleForm.name"
               [disabled]="roleForm.isLocked"
-              class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:border-blue-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+              class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2.5 focus:border-amber-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
               placeholder="e.g. Project Director"
             />
           </div>
@@ -475,7 +447,7 @@
                           type="checkbox"
                           [checked]="isMenuCheckedForRole(it.id)"
                           (change)="toggleMenuForRole(it.id, grp)"
-                          class="rounded text-blue-600 focus:ring-blue-500 mt-0.5"
+                          class="rounded text-amber-600 focus:ring-amber-500 mt-0.5"
                         />
                         <span class="text-slate-700 font-medium">{{ it.label }}</span>
                       </label>
@@ -499,7 +471,7 @@
             <button
               type="button"
               (click)="saveRole()"
-              class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm transition"
+              class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-600 shadow-sm transition cursor-pointer"
             >
               Save Role
             </button>
@@ -508,5 +480,132 @@
       </div>
     </div>
   }
+
+  <!-- User Details Modal -->
+  @if (detailUser(); as du) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="closeUserDetails()">
+      <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-200" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">{{ du.name }}</h3>
+            <p class="text-[11px] text-slate-500">{{ du.email }}</p>
+          </div>
+          <button type="button" (click)="closeUserDetails()" class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Role</div>
+            <div class="font-bold text-slate-900 mt-0.5">{{ du.role }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Status</div>
+            <div class="font-bold mt-0.5" [class.text-emerald-600]="du.status === 'Active'" [class.text-slate-500]="du.status !== 'Active'">{{ du.status }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 col-span-2">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Menu Access Scope</div>
+            <div class="font-semibold text-slate-800 mt-0.5">
+              {{ du.role === 'Super Admin' ? 'All Menus (Unrestricted)' : (du.menus && du.menus.length > 0 ? 'Custom (' + du.menus.length + ' menus)' : 'Inherited from Role (' + du.role + ')') }}
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            (click)="closeUserDetails(); openEditUserModal(du)"
+            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer"
+          >
+            Edit User
+          </button>
+          @if (du.role !== 'Super Admin') {
+            <button
+              type="button"
+              (click)="openDeleteUserWarning()"
+              class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition cursor-pointer"
+            >
+              Delete
+            </button>
+          }
+          <button
+            type="button"
+            (click)="closeUserDetails()"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Role Details Modal -->
+  @if (detailRole(); as dr) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="closeRoleDetails()">
+      <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-200" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">{{ dr.name }}</h3>
+            <p class="text-[11px] text-slate-500">RBAC Role Definition</p>
+          </div>
+          <button type="button" (click)="closeRoleDetails()" class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Assigned Users</div>
+            <div class="font-bold text-slate-900 mt-0.5">{{ getUsersCountForRole(dr.name) }} user(s)</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Accessible Menus</div>
+            <div class="font-bold text-slate-900 mt-0.5">
+              {{ dr.all || dr.name === 'Super Admin' ? 'All Menus' : (dr.menus || []).length + ' menu(s)' }}
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            (click)="closeRoleDetails(); openEditRoleModal(dr)"
+            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer"
+          >
+            {{ dr.all ? 'View Permissions' : 'Edit Role' }}
+          </button>
+          @if (dr.name !== 'Super Admin' && !dr.isSystem) {
+            <button
+              type="button"
+              (click)="openDeleteRoleWarning()"
+              class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition cursor-pointer"
+            >
+              Delete
+            </button>
+          }
+          <button
+            type="button"
+            (click)="closeRoleDetails()"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <wfm-delete-confirm-modal
+    [open]="showDeleteConfirm()"
+    [title]="deleteTargetType() === 'role' ? 'Delete Role Confirmation' : 'Remove User Access Confirmation'"
+    [itemLabel]="deleteTargetLabel"
+    [description]="deleteTargetType() === 'role' ? 'Deleting this role permanently removes its permission template.' : 'Removing this user revokes portal access immediately.'"
+    [blocked]="deleteTargetBlocked"
+    blockedTitle="Role Has Assigned Users — Cannot Delete Yet"
+    blockedMessage="One or more users are currently assigned to this role. Reassign those users to another role first before deleting this role."
+    [reminders]="deleteTargetReminders"
+    [deleting]="deletingTarget()"
+    [confirmLabel]="deleteTargetType() === 'role' ? 'Yes, Delete Role' : 'Yes, Remove User'"
+    (cancel)="showDeleteConfirm.set(false)"
+    (confirm)="confirmDeleteTarget()"
+  />
 </div>
 

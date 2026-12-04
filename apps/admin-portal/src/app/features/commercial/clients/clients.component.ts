@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { CommercialService } from '../../../core/services/commercial.service';
 import { ExportService } from '../../../core/services/export.service';
 import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
+import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-clients',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
   templateUrl: './clients.component.html',
 })
 export class ClientsComponent implements OnInit {
@@ -18,6 +19,10 @@ export class ClientsComponent implements OnInit {
   readonly clients = signal<any[]>([]);
   readonly loading = signal(false);
   readonly showModal = signal(false);
+  readonly showDetailsModal = signal(false);
+  readonly selectedClient = signal<any | null>(null);
+  readonly showDeleteConfirm = signal(false);
+  readonly deletingClient = signal(false);
   readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
 
   isMobileValid(val: string, required = false): boolean {
@@ -58,6 +63,54 @@ export class ClientsComponent implements OnInit {
       notes: '',
     };
     this.showModal.set(true);
+  }
+
+  openDetailsModal(client: any) {
+    if (!client) return;
+    this.selectedClient.set(client);
+    this.showDetailsModal.set(true);
+  }
+
+  closeDetailsModal() {
+    this.showDetailsModal.set(false);
+    this.selectedClient.set(null);
+    this.showDeleteConfirm.set(false);
+  }
+
+  get clientDeleteReminders(): string[] {
+    const c = this.selectedClient();
+    if (!c) return [];
+    const list: string[] = [];
+    const billed = c.totalBilled || 0;
+    const paid = c.totalPaid || 0;
+    const due = c.dueBalance !== undefined ? c.dueBalance : (c.totalDue || 0);
+    if (billed > 0 || paid > 0) {
+      list.push(`This customer has ৳${Number(billed).toLocaleString()} billed and ৳${Number(paid).toLocaleString()} paid (Due: ৳${Number(due).toLocaleString()}).`);
+      list.push('Connected Master Sales Bills, Projects, Quotations, or Cash-In receipts may reference this customer.');
+    }
+    return list;
+  }
+
+  openDeleteWarning() {
+    if (!this.selectedClient()?._id) return;
+    this.showDeleteConfirm.set(true);
+  }
+
+  confirmDeleteClient() {
+    const c = this.selectedClient();
+    if (!c?._id || this.deletingClient()) return;
+    this.deletingClient.set(true);
+    this.commercialService.deleteClient(c._id).subscribe({
+      next: () => {
+        this.deletingClient.set(false);
+        this.closeDetailsModal();
+        this.loadClients();
+      },
+      error: (err) => {
+        this.deletingClient.set(false);
+        alert(err?.error?.message || 'Failed to delete client');
+      },
+    });
   }
 
   saveClient() {

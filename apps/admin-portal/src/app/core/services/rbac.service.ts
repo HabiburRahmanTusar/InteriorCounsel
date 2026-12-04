@@ -46,16 +46,6 @@ export const SYSTEM_MENU_GROUPS: MenuGroup[] = [
     ],
   },
   {
-    group: 'People & HR',
-    items: [
-      { id: 'employees', label: 'Employees', route: '/employees' },
-      { id: 'attendance', label: 'Attendance', route: '/attendance' },
-      { id: 'manual-attendance', label: 'Manual Attendance', route: '/attendance/manual' },
-      { id: 'leave', label: 'Leave Requests', route: '/leaves/requests' },
-      { id: 'payroll', label: 'Payroll & Salary', route: '/salary/overview' },
-    ],
-  },
-  {
     group: 'Sales & Customers',
     items: [
       { id: 'sales', label: 'Sales & Invoice', route: '/commercial/bills' },
@@ -78,6 +68,16 @@ export const SYSTEM_MENU_GROUPS: MenuGroup[] = [
       { id: 'transfers', label: 'Bank/Cash Transfer', route: '/commercial/transfers' },
       { id: 'shareholders', label: 'Shareholder Wallets', route: '/commercial/shareholders' },
       { id: 'shareholder-portal', label: 'Shareholder Portal', route: '/shareholder/portal' },
+    ],
+  },
+  {
+    group: 'People & HR',
+    items: [
+      { id: 'employees', label: 'Employees', route: '/employees' },
+      { id: 'attendance', label: 'Attendance', route: '/attendance' },
+      { id: 'manual-attendance', label: 'Manual Attendance', route: '/attendance/manual' },
+      { id: 'leave', label: 'Leave Requests', route: '/leaves/requests' },
+      { id: 'payroll', label: 'Payroll & Salary', route: '/salary/overview' },
     ],
   },
   {

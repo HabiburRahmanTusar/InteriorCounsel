@@ -1107,5 +1107,40 @@ input[type='number'] {
   appearance: textfield;
 }
 
+/* Global list table alternating row (odd/even) striping & hover highlight */
+table:not(.no-stripe) > tbody > tr:nth-child(odd) {
+  background-color: #ffffff;
+}
+
+table:not(.no-stripe) > tbody > tr:nth-child(even) {
+  background-color: #f1f5f9;
+}
+
+table:not(.no-stripe) > tbody > tr:hover {
+  background-color: #fffbeb;
+}
+
+html.dark table:not(.no-stripe) > tbody > tr:nth-child(odd),
+.dark table:not(.no-stripe) > tbody > tr:nth-child(odd) {
+  background-color: #0f172a;
+}
+
+html.dark table:not(.no-stripe) > tbody > tr:nth-child(even),
+.dark table:not(.no-stripe) > tbody > tr:nth-child(even) {
+  background-color: rgba(30, 41, 59, 0.72);
+}
+
+html.dark table:not(.no-stripe) > tbody > tr:hover,
+.dark table:not(.no-stripe) > tbody > tr:hover {
+  background-color: rgba(245, 158, 11, 0.12);
+}
+
+/* Keep printable invoice paper rows unstriped */
+.inv-paper table > tbody > tr:nth-child(odd),
+.inv-paper table > tbody > tr:nth-child(even),
+.inv-paper table > tbody > tr:hover {
+  background-color: transparent;
+}
+
 
 

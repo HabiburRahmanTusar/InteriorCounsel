@@ -65,7 +65,7 @@
         </thead>
         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
           @for (c of clients(); track c._id) {
-            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+            <tr (click)="openDetailsModal(c)" class="hover:bg-amber-50/40 dark:hover:bg-slate-800/50 cursor-pointer transition">
               <td class="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">
                 <div class="flex items-center gap-3">
                   <div class="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-bold flex items-center justify-center text-xs">
@@ -189,4 +189,84 @@
       </div>
     </div>
   }
+
+  <!-- Client Details Modal -->
+  @if (showDetailsModal() && selectedClient(); as sc) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="closeDetailsModal()">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-200 dark:border-slate-800" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">{{ sc.name }}</h3>
+            <p class="text-[11px] text-slate-500">{{ sc.companyName || sc.company || 'Individual Client' }}</p>
+          </div>
+          <button type="button" (click)="closeDetailsModal()" class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Phone</div>
+            <div class="font-semibold text-slate-800 dark:text-slate-200 mt-0.5 font-mono">{{ sc.phone || '—' }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Email</div>
+            <div class="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{{ sc.email || '—' }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700 col-span-2">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Address</div>
+            <div class="font-medium text-slate-700 dark:text-slate-300 mt-0.5">{{ sc.address || '—' }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Total Billed</div>
+            <div class="font-bold text-slate-900 dark:text-white mt-0.5">৳{{ (sc.totalBilled || 0) | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+            <div class="text-[10px] font-bold uppercase text-emerald-700">Total Paid / Due</div>
+            <div class="font-bold text-emerald-700 mt-0.5">
+              ৳{{ (sc.totalPaid || 0) | number:'1.2-2' }}
+              <span class="text-rose-600 ml-1">(Due: ৳{{ ((sc.dueBalance !== undefined ? sc.dueBalance : sc.totalDue) || 0) | number:'1.2-2' }})</span>
+            </div>
+          </div>
+        </div>
+
+        @if (sc.notes) {
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700 text-xs">
+            <div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Notes</div>
+            <p class="text-slate-700 dark:text-slate-300">{{ sc.notes }}</p>
+          </div>
+        }
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <button
+            type="button"
+            (click)="openDeleteWarning()"
+            class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200 transition cursor-pointer"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            (click)="closeDetailsModal()"
+            class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-xs transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <wfm-delete-confirm-modal
+    [open]="showDeleteConfirm()"
+    title="Delete Client Confirmation"
+    [itemLabel]="selectedClient()?.name || ''"
+    description="Deleting this customer permanently removes their CRM profile."
+    [blocked]="(selectedClient()?.totalBilled || 0) > 0"
+    blockedTitle="Client Has Connected Bills — Cannot Delete"
+    blockedMessage="This client already has connected Master Sales Bills or payment history. Please delete or reassign those connected bills first before removing this client."
+    [reminders]="clientDeleteReminders"
+    [deleting]="deletingClient()"
+    confirmLabel="Yes, Delete Client"
+    (cancel)="showDeleteConfirm.set(false)"
+    (confirm)="confirmDeleteClient()"
+  />
 </div>

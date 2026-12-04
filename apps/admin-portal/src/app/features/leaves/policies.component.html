@@ -68,7 +68,7 @@
               <td colspan="5" class="px-2 first:pl-5 last:pr-5 py-3 text-center text-slate-500">No policies found for this year.</td>
             </tr>
             <!-- Data Rows -->
-            <tr *ngFor="let policy of policies()">
+            <tr *ngFor="let policy of policies()" (click)="openDetailsModal(policy)" class="hover:bg-amber-50/40 cursor-pointer transition-colors">
               <td class="px-2 first:pl-5 last:pr-5 py-3 whitespace-nowrap">
                 <div class="font-medium text-slate-800">{{ policy.name }}
                   <span *ngIf="policy.isDefault" class="text-xs bg-indigo-100 text-indigo-600 rounded-full px-2 py-0.5 ml-2">Default</span>
@@ -97,20 +97,17 @@
               </td>
               <td class="px-2 first:pl-5 last:pr-5 py-3 whitespace-nowrap w-px">
                 <div class="space-x-3 text-right">
-                  <button (click)="openViewModal(policy._id)" class="btn-link-outline btn-link-outline-indigo" title="View Policy">
+                  <button (click)="$event.stopPropagation(); openViewModal(policy._id)" class="btn-link-outline btn-link-outline-amber" title="View Policy">
                     View
                   </button>
-                  <button (click)="openEditModal(policy._id)" class="btn-link-outline btn-link-outline-indigo" title="Edit Policy">
+                  <button (click)="$event.stopPropagation(); openEditModal(policy._id)" class="btn-link-outline btn-link-outline-amber" title="Edit Policy">
                     Edit
                   </button>
-                  <button *ngIf="policy.status === 'Draft'" (click)="activatePolicy(policy._id)" class="btn-link-outline btn-link-outline-emerald" title="Activate Policy">
+                  <button *ngIf="policy.status === 'Draft'" (click)="$event.stopPropagation(); activatePolicy(policy._id)" class="btn-link-outline btn-link-outline-emerald" title="Activate Policy">
                     Activate
                   </button>
-                  <button *ngIf="policy.status === 'Active'" (click)="archivePolicy(policy._id)" class="btn-link-outline btn-link-outline-amber" title="Archive Policy">
+                  <button *ngIf="policy.status === 'Active'" (click)="$event.stopPropagation(); archivePolicy(policy._id)" class="btn-link-outline btn-link-outline-amber" title="Archive Policy">
                     Archive
-                  </button>
-                  <button (click)="deletePolicy(policy._id)" class="btn-link-outline btn-link-outline-rose" title="Delete Policy">
-                    Delete
                   </button>
                 </div>
               </td>
@@ -129,3 +126,60 @@
   (close)="closeModal()"
   (saved)="onModalSaved()">
 </app-policy-form>
+
+<!-- Policy Details Modal -->
+<div *ngIf="detailPolicy() as dp" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="closeDetailsModal()">
+  <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-200" (click)="$event.stopPropagation()">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">{{ dp.name }}</h3>
+        <p class="text-[11px] text-slate-500">{{ dp.description || 'Leave Policy Configuration' }}</p>
+      </div>
+      <button type="button" (click)="closeDetailsModal()" class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer">&times;</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 text-xs">
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+        <div class="text-[10px] font-bold uppercase text-slate-400">Status</div>
+        <div class="font-bold text-slate-900 mt-0.5">{{ dp.status }}</div>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+        <div class="text-[10px] font-bold uppercase text-slate-400">Employee Types</div>
+        <div class="font-semibold text-slate-800 mt-0.5">{{ getEmployeeTypeNames(dp.employeeTypes) }}</div>
+      </div>
+    </div>
+
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+      <div class="text-[10px] font-bold uppercase text-slate-400 mb-1.5">Leave Allocations ({{ dp.leaveAllocations.length || 0 }})</div>
+      <div class="flex flex-wrap gap-1.5">
+        <span *ngFor="let alloc of dp.leaveAllocations" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[11px] font-medium text-slate-700">
+          {{ getAllocationName(alloc) }}: {{ alloc.days }}d
+        </span>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+      <button type="button" (click)="closeDetailsModal(); openEditModal(dp._id)" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer">
+        Edit Policy
+      </button>
+      <button type="button" (click)="openDeleteWarning()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition cursor-pointer">
+        Delete
+      </button>
+      <button type="button" (click)="closeDetailsModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer">
+        Close
+      </button>
+    </div>
+  </div>
+</div>
+
+<wfm-delete-confirm-modal
+  [open]="showDeleteConfirm()"
+  title="Delete Leave Policy Confirmation"
+  [itemLabel]="detailPolicy()?.name || ''"
+  description="Deleting this leave policy permanently removes its allocation configuration."
+  [reminders]="policyDeleteReminders"
+  [deleting]="deletingPolicy()"
+  confirmLabel="Yes, Delete Policy"
+  (cancel)="showDeleteConfirm.set(false)"
+  (confirm)="confirmDeletePolicy()"
+/>

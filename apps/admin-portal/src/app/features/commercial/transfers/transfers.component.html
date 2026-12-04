@@ -81,7 +81,6 @@
             <th class="py-3 px-4">TRANSFER TO</th>
             <th class="py-3 px-4 text-right">AMOUNT</th>
             <th class="py-3 px-4 text-center">STATE</th>
-            <th class="py-3 px-4 text-center">ACTION</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -95,7 +94,7 @@
             </tr>
           } @else {
             @for (t of filteredTransfers(); track t._id || t.transferNumber) {
-              <tr class="hover:bg-slate-50/70 transition">
+              <tr (click)="openDetailsModal(t)" class="hover:bg-amber-50/40 cursor-pointer transition">
                 <td class="py-3 px-4 font-bold text-slate-900">{{ t.transferNumber }}</td>
                 <td class="py-3 px-4 text-slate-600">{{ t.date }}</td>
                 <td class="py-3 px-4 text-slate-700">
@@ -119,15 +118,6 @@
                   <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700">
                     {{ t.status }}
                   </span>
-                </td>
-                <td class="py-3 px-4 text-center">
-                  <button
-                    type="button"
-                    (click)="deleteTransfer(t._id)"
-                    class="px-2.5 py-1 rounded-lg border border-rose-200 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition"
-                  >
-                    Delete
-                  </button>
                 </td>
               </tr>
             }
@@ -159,7 +149,7 @@
               <input
                 type="date"
                 [(ngModel)]="formTransfer.date"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
 
@@ -170,7 +160,7 @@
                 [(ngModel)]="formTransfer.amount"
                 min="0.01"
                 placeholder="0.00"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
           </div>
@@ -180,7 +170,7 @@
               <label class="block font-bold text-slate-800 mb-1">Transfer From <span class="text-rose-500">*</span></label>
               <select
                 [(ngModel)]="formTransfer.transferFrom"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
               >
                 @for (acc of accounts; track acc) {
                   <option [value]="acc">{{ acc }}</option>
@@ -192,7 +182,7 @@
               <label class="block font-bold text-slate-800 mb-1">Transfer To <span class="text-rose-500">*</span></label>
               <select
                 [(ngModel)]="formTransfer.transferTo"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
               >
                 @for (acc of accounts; track acc) {
                   <option [value]="acc">{{ acc }}</option>
@@ -209,7 +199,7 @@
                   type="text"
                   [(ngModel)]="formTransfer.chequeNo"
                   placeholder="e.g. CHQ-99201"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
@@ -218,7 +208,7 @@
                 <input
                   type="date"
                   [(ngModel)]="formTransfer.chequeDate"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
             </div>
@@ -230,7 +220,7 @@
               type="text"
               [(ngModel)]="formTransfer.memo"
               placeholder="e.g. Cash deposit to bank / Petty cash replenishment"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
         </div>
@@ -246,7 +236,7 @@
           <button
             type="button"
             (click)="saveTransfer()"
-            class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-xs transition"
+            class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-600 shadow-xs transition"
           >
             Record Transfer
           </button>
@@ -254,4 +244,81 @@
       </div>
     </div>
   }
+
+  <!-- Transfer Details Modal -->
+  @if (showDetailsModal() && detailTransfer(); as dt) {
+    <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" (click)="closeDetailsModal()">
+      <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-200" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Transfer {{ dt.transferNumber || 'Details' }}</h3>
+            <p class="text-[11px] text-slate-500">Date: {{ dt.date ? (dt.date | date:'dd MMM yyyy') : '—' }}</p>
+          </div>
+          <button type="button" (click)="closeDetailsModal()" class="text-slate-400 hover:text-slate-600 text-lg leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">From Account</div>
+            <div class="font-semibold text-slate-800 mt-0.5">{{ dt.transferFrom }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">To Account</div>
+            <div class="font-semibold text-slate-800 mt-0.5">{{ dt.transferTo }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-100">
+            <div class="text-[10px] font-bold uppercase text-amber-700">Amount</div>
+            <div class="font-bold text-amber-800 text-sm mt-0.5">৳{{ (dt.amount || 0) | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Status</div>
+            <div class="font-bold text-emerald-700 mt-0.5">{{ dt.status || 'Confirmed' }}</div>
+          </div>
+        </div>
+
+        @if (dt.chequeNo || dt.chequeDate) {
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs flex justify-between">
+            <span><strong class="text-slate-600">Cheque No:</strong> {{ dt.chequeNo || '—' }}</span>
+            <span><strong class="text-slate-600">Cheque Date:</strong> {{ dt.chequeDate ? (dt.chequeDate | date:'dd MMM yyyy') : '—' }}</span>
+          </div>
+        }
+
+        @if (dt.memo) {
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+            <div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Memo / Purpose</div>
+            <p class="text-slate-700">{{ dt.memo }}</p>
+          </div>
+        }
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            (click)="openDeleteWarning()"
+            class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs border border-rose-200 transition cursor-pointer"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            (click)="closeDetailsModal()"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <wfm-delete-confirm-modal
+    [open]="showDeleteConfirm()"
+    title="Delete Bank / Cash Transfer Confirmation"
+    [itemLabel]="(detailTransfer()?.transferNumber || 'Transfer') + ' — ৳' + (detailTransfer()?.amount || 0)"
+    description="Deleting this contra transfer record permanently removes it from the internal transfer ledger."
+    [reminders]="transferDeleteReminders"
+    [deleting]="deletingTransfer()"
+    confirmLabel="Yes, Delete Transfer"
+    (cancel)="showDeleteConfirm.set(false)"
+    (confirm)="confirmDeleteTransfer()"
+  />
 </div>
