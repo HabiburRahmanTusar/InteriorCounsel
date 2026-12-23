@@ -72,6 +72,13 @@ export class LeavePolicyFormComponent implements OnInit, OnChanges {
       description: [''],
       year: [new Date().getFullYear(), [Validators.required, Validators.min(2020)]],
       isDefault: [false],
+      yearlyLeaveLimit: [20, [Validators.min(0)]],
+      encashUnusedLeave: [true],
+      encashmentRateBasis: ['gross_daily'],
+      allowExcessLeaveWithDeduction: [true],
+      excessLeaveDeductionBasis: ['gross_daily'],
+      monthlyTargetHoursDefault: [208, [Validators.min(0)]],
+      hourlyShortfallDeductionEnabled: [true],
       employeeTypes: [[], Validators.required],
       leaveAllocations: this.fb.array([]),
     });
@@ -148,6 +155,13 @@ export class LeavePolicyFormComponent implements OnInit, OnChanges {
       description: policy.description,
       year: policy.year,
       isDefault: policy.isDefault,
+      yearlyLeaveLimit: policy.yearlyLeaveLimit ?? 20,
+      encashUnusedLeave: policy.encashUnusedLeave !== false,
+      encashmentRateBasis: policy.encashmentRateBasis || 'gross_daily',
+      allowExcessLeaveWithDeduction: policy.allowExcessLeaveWithDeduction !== false,
+      excessLeaveDeductionBasis: policy.excessLeaveDeductionBasis || 'gross_daily',
+      monthlyTargetHoursDefault: policy.monthlyTargetHoursDefault ?? 208,
+      hourlyShortfallDeductionEnabled: policy.hourlyShortfallDeductionEnabled !== false,
       employeeTypes: policy.employeeTypes.map((et: any) => et._id || et),
     });
 

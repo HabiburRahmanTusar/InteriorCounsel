@@ -3,23 +3,25 @@
     <div class="space-y-1">
       <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Attendance</h1>
       <p class="text-sm text-slate-500 dark:text-slate-400">
-        @if (currentRole() === 'employee') {
-          Track and log your daily work shifts and attendance history
-        } @else {
-          Track employee daily check-in and check-out records
-        }
+        Any team member can check in/out from anywhere with automatic GPS location tracking, or HR/Admin can enter attendance manually.
       </p>
     </div>
-    <div class="flex items-center gap-2.5">
+    <div class="flex flex-wrap items-center gap-2">
+      @if (currentRole() !== 'employee') {
+        <a
+          routerLink="/attendance/manual"
+          class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 transition shadow-sm"
+        >
+          <span>+ Manual Attendance Entry</span>
+        </a>
+      }
+
       <button
         (click)="exportExcel()"
         type="button"
         title="Download Excel Spreadsheet (.xlsx)"
-        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 transition shadow-sm"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 transition shadow-sm cursor-pointer"
       >
-        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
         <span>Excel</span>
       </button>
 
@@ -27,42 +29,61 @@
         (click)="exportPdf()"
         type="button"
         title="Download Official PDF (.pdf)"
-        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-rose-600/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 transition shadow-sm"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-rose-600/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 transition shadow-sm cursor-pointer"
       >
-        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-        </svg>
         <span>PDF</span>
       </button>
     </div>
   </div>
 
-  @if (currentRole() === 'employee') {
-    <!-- Employee Dashboard Grid -->
+  <!-- Tabs for Admin / HR / Manager -->
+  @if (currentRole() !== 'employee') {
+    <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <button
+        type="button"
+        (click)="switchTab('my')"
+        [class]="activeTab() === 'my' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-600 hover:bg-slate-100 font-semibold'"
+        class="px-3.5 py-1.5 rounded-xl text-xs transition cursor-pointer"
+      >
+        My Check-In / Out
+      </button>
+      <button
+        type="button"
+        (click)="switchTab('daily')"
+        [class]="activeTab() === 'daily' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-600 hover:bg-slate-100 font-semibold'"
+        class="px-3.5 py-1.5 rounded-xl text-xs transition cursor-pointer"
+      >
+        Daily Attendance
+      </button>
+      <button
+        type="button"
+        (click)="switchTab('monthly')"
+        [class]="activeTab() === 'monthly' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-600 hover:bg-slate-100 font-semibold'"
+        class="px-3.5 py-1.5 rounded-xl text-xs transition cursor-pointer"
+      >
+        Monthly Hour Targets
+      </button>
+    </div>
+  }
+
+  <!-- SELF CHECK-IN / CHECK-OUT (Available to ALL users) -->
+  @if (currentRole() === 'employee' || activeTab() === 'my') {
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <!-- Check-in/Check-out Controller Card -->
-      <div
-        class="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden flex flex-col justify-between h-fit lg:col-span-1"
-      >
-        <!-- Card Header -->
-        <div
-          class="p-6 bg-gradient-to-r from-amber-500/10 to-amber-500/5 dark:from-slate-800 dark:to-slate-800 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center"
-        >
+      <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden flex flex-col justify-between h-fit lg:col-span-1">
+        <div class="p-6 bg-gradient-to-r from-amber-500/10 to-amber-500/5 border-b border-slate-100 flex justify-between items-center">
           <div>
-            <h3 class="text-sm font-bold text-slate-900">Today's Attendance</h3>
-            <p class="text-xs text-slate-500">
-              {{ formatDate(getTodayDateString()) }}
-            </p>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Today's Attendance</h3>
+            <p class="text-xs text-slate-500">{{ formatDate(getTodayDateString()) }}</p>
           </div>
-          <!-- Status Badge -->
           <span
             class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider"
             [class]="
               todayStatus()?.checkedOut
                 ? 'bg-slate-100 text-slate-600 border border-slate-200/60'
                 : todayStatus()?.checkedIn
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                  : 'bg-amber-50 text-amber-700 border border-amber-100'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'bg-amber-50 text-amber-700 border border-amber-200'
             "
           >
             {{
@@ -75,206 +96,195 @@
           </span>
         </div>
 
-        <!-- Card Content -->
-        <div class="p-6 space-y-6">
-          <!-- Shift Info Banner -->
+        <div class="p-6 space-y-5">
+          <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-[11px] font-semibold text-emerald-800">
+            GPS location is automatically captured &amp; stored on both Check-In and Check-Out. No office radius restriction applies.
+          </div>
+
           @if (userProfile()?.shiftId) {
-            <div class="space-y-2">
-              <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Your Shift Info
-              </span>
-              <div class="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-2">
-                <div class="flex items-center gap-2">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="h-4 w-4 text-amber-600 dark:text-amber-400"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  <span class="text-xs font-bold text-slate-800">
-                    {{ userProfile()?.shiftId?.name }}
-                  </span>
-                </div>
-                <div class="grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span class="text-slate-400 block font-semibold">Hours</span>
-                    <span class="text-slate-700 font-bold">
-                      {{ format12Hour(userProfile()?.shiftId?.startTime) }} -
-                      {{ format12Hour(userProfile()?.shiftId?.endTime) }}
-                    </span>
-                  </div>
-                  <div>
-                    <span class="text-slate-400 block font-semibold">Grace Time</span>
-                    <span class="text-slate-700 font-bold">
-                      {{ userProfile()?.shiftId?.gracePeriod }} mins
-                    </span>
-                  </div>
-                </div>
+            <div class="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs space-y-1">
+              <div class="font-bold text-slate-800">Shift: {{ userProfile()?.shiftId?.name }}</div>
+              <div class="text-slate-600">
+                {{ format12Hour(userProfile()?.shiftId?.startTime) }} - {{ format12Hour(userProfile()?.shiftId?.endTime) }}
+                (Grace: {{ userProfile()?.shiftId?.gracePeriod }} mins)
               </div>
             </div>
           }
 
-          <!-- Times Summary -->
-          <div class="grid grid-cols-2 gap-4">
-            <div class="space-y-1.5 p-3.5 bg-slate-50 border border-slate-100 rounded-xl">
-              <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-                >Check-in</span
-              >
-              <span class="block text-sm font-bold text-slate-800">
-                {{ formatTime(todayStatus()?.checkIn?.time) }}
-              </span>
-              @if (todayStatus()?.checkIn?.status) {
-                <div class="mt-1">
+          <!-- Times + Stored Location Summary -->
+          <div class="space-y-3">
+            <div class="p-3.5 bg-slate-50 border border-slate-100 rounded-xl space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Check-In</span>
+                @if (todayStatus()?.checkIn?.status) {
                   <span
-                    class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide"
-                    [class]="
-                      todayStatus()?.checkIn?.status === 'On Time'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-100/50'
-                        : 'bg-amber-50 text-amber-700 border border-amber-100/50'
-                    "
+                    class="px-2 py-0.5 rounded text-[10px] font-bold uppercase"
+                    [class]="todayStatus()?.checkIn?.status === 'On Time' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'"
                   >
                     {{ todayStatus()?.checkIn?.status }}
                   </span>
-                </div>
+                }
+              </div>
+              <div class="text-sm font-bold text-slate-900">{{ formatTime(todayStatus()?.checkIn?.time) }}</div>
+              @if (formatCoords(todayStatus()?.checkIn?.location); as inLoc) {
+                @if (hasCoords(todayStatus()?.checkIn?.location)) {
+                  <a
+                    [href]="'https://www.google.com/maps?q=' + todayStatus()?.checkIn?.location?.latitude + ',' + todayStatus()?.checkIn?.location?.longitude"
+                    target="_blank"
+                    class="block text-[11px] text-amber-700 hover:underline break-words"
+                  >
+                    {{ inLoc }}
+                  </a>
+                } @else {
+                  <div class="text-[11px] text-slate-500 break-words">{{ inLoc }}</div>
+                }
               }
             </div>
-            <div class="space-y-1.5 p-3.5 bg-slate-50 border border-slate-100 rounded-xl">
-              <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-                >Check-out</span
-              >
-              <span class="block text-sm font-bold text-slate-800">
-                {{ formatTime(todayStatus()?.checkOut?.time) }}
-              </span>
-              @if (todayStatus()?.checkOut?.status) {
-                <div class="mt-1">
-                  <span
-                    class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide"
-                    [class]="
-                      todayStatus()?.checkOut?.status === 'Normal'
-                        ? 'bg-indigo-50 text-indigo-700 border border-indigo-100/50'
-                        : 'bg-amber-50 text-amber-700 border border-amber-100/50'
-                    "
-                  >
+
+            <div class="p-3.5 bg-slate-50 border border-slate-100 rounded-xl space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Check-Out</span>
+                @if (todayStatus()?.checkOut?.status) {
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-700 border border-slate-200">
                     {{ todayStatus()?.checkOut?.status }}
                   </span>
-                </div>
+                }
+              </div>
+              <div class="text-sm font-bold text-slate-900">{{ formatTime(todayStatus()?.checkOut?.time) }}</div>
+              @if (formatCoords(todayStatus()?.checkOut?.location); as outLoc) {
+                @if (hasCoords(todayStatus()?.checkOut?.location)) {
+                  <a
+                    [href]="'https://www.google.com/maps?q=' + todayStatus()?.checkOut?.location?.latitude + ',' + todayStatus()?.checkOut?.location?.longitude"
+                    target="_blank"
+                    class="block text-[11px] text-amber-700 hover:underline break-words"
+                  >
+                    {{ outLoc }}
+                  </a>
+                } @else {
+                  <div class="text-[11px] text-slate-500 break-words">{{ outLoc }}</div>
+                }
               }
             </div>
           </div>
 
+          @if (locationStatus()) {
+            <div class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              {{ locationStatus() }}
+            </div>
+          }
+
           <!-- Action buttons -->
-          <div class="pt-2">
+          <div class="pt-1">
             @if (!todayStatus()?.checkedIn) {
               <button
+                type="button"
                 (click)="checkIn()"
                 [disabled]="checkingInOut()"
-                class="w-full btn btn-primary flex justify-center py-3 text-sm font-semibold tracking-wide shadow-md"
+                class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm shadow-md transition disabled:opacity-50 cursor-pointer"
               >
-                {{ checkingInOut() ? 'Logging Check-in...' : 'Check In' }}
+                {{ checkingInOut() ? 'Capturing GPS & Checking In...' : 'Check In (Store Location)' }}
               </button>
             } @else if (!todayStatus()?.checkedOut) {
               <button
+                type="button"
                 (click)="checkOut()"
                 [disabled]="checkingInOut()"
-                class="w-full bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex justify-center py-3 rounded-xl text-sm font-semibold tracking-wide shadow-md transition-all"
+                class="w-full bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex justify-center py-3 rounded-xl text-sm font-bold shadow-md transition cursor-pointer"
               >
-                {{ checkingInOut() ? 'Logging Check-out...' : 'Check Out' }}
+                {{ checkingInOut() ? 'Capturing GPS & Checking Out...' : 'Check Out (Store Location)' }}
               </button>
             } @else {
-              <div
-                class="text-center p-4 bg-emerald-50/50 border border-emerald-100 text-emerald-800 rounded-xl text-xs font-semibold"
-              >
-                🎉 Shifts completed for today.
+              <div class="text-center p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold">
+                Attendance completed for today.
               </div>
             }
           </div>
         </div>
       </div>
 
-      <!-- My Attendance History (spanning 2 columns on lg) -->
-      <div
-        class="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm lg:col-span-2"
-      >
-        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+      <!-- My Attendance History -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm lg:col-span-2">
+        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/70">
           <h3 class="text-sm font-bold text-slate-900">My Attendance History</h3>
         </div>
 
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="border-b border-slate-100 bg-slate-50/70">
-                <th class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">
-                  Date
-                </th>
-                <th class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">
-                  Check-in
-                </th>
-                <th class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">
-                  Check-out
-                </th>
-                <th class="text-xs font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">
-                  Worked Time
-                </th>
+              <tr class="border-b border-slate-200 bg-slate-100/80">
+                <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-3.5">Date</th>
+                <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-3.5">Check-In &amp; Location</th>
+                <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-3.5">Check-Out &amp; Location</th>
+                <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-3.5">Worked</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody class="divide-y divide-slate-100">
               @if (historyLoading()) {
                 <tr>
-                  <td colspan="4" class="px-6 py-12 text-center text-slate-400">
-                    <span class="text-sm font-medium">Loading history...</span>
-                  </td>
+                  <td colspan="4" class="px-6 py-12 text-center text-slate-400 text-sm">Loading history...</td>
                 </tr>
               } @else if (historyItems().length === 0) {
                 <tr>
-                  <td colspan="4" class="px-6 py-12 text-center text-slate-400">
-                    <span class="text-sm font-medium">No check-in history found</span>
-                  </td>
+                  <td colspan="4" class="px-6 py-12 text-center text-slate-400 text-sm">No attendance history found</td>
                 </tr>
               } @else {
                 @for (item of historyItems(); track item.id) {
-                  <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
-                    <td class="px-6 py-4 text-sm font-medium text-slate-900">
+                  <tr class="hover:bg-amber-50/30 transition-colors">
+                    <td class="px-5 py-3.5 text-sm font-semibold text-slate-900 whitespace-nowrap">
                       {{ formatDate(item.attendanceDate) }}
                     </td>
-                    <td class="px-6 py-4 text-sm text-slate-700">
-                      {{ formatTime(item.checkIn?.time) }}
-                      @if (item.checkIn?.status) {
-                        <span
-                          class="ml-2 inline-flex items-center px-1.5 py-0.1 rounded text-[10px] font-bold uppercase tracking-wider"
-                          [class]="
-                            item.checkIn?.status === 'On Time'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                              : 'bg-amber-50 text-amber-700 border border-amber-100'
-                          "
-                        >
-                          {{ item.checkIn?.status }}
-                        </span>
+                    <td class="px-5 py-3.5 text-xs">
+                      <div class="font-bold text-slate-800">
+                        {{ formatTime(item.checkIn?.time) }}
+                        @if (item.checkIn?.status) {
+                          <span
+                            class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase"
+                            [class]="item.checkIn?.status === 'On Time' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'"
+                          >
+                            {{ item.checkIn?.status }}
+                          </span>
+                        }
+                      </div>
+                      @if (formatCoords(item.checkIn?.location); as inLoc) {
+                        @if (hasCoords(item.checkIn?.location)) {
+                          <a
+                            [href]="'https://www.google.com/maps?q=' + item.checkIn?.location?.latitude + ',' + item.checkIn?.location?.longitude"
+                            target="_blank"
+                            class="block text-[10px] text-amber-700 hover:underline mt-0.5 max-w-[220px] truncate"
+                            [title]="inLoc"
+                          >
+                            {{ inLoc }}
+                          </a>
+                        } @else {
+                          <span class="block text-[10px] text-slate-500 mt-0.5 max-w-[220px] truncate" [title]="inLoc">{{ inLoc }}</span>
+                        }
                       }
                     </td>
-                    <td class="px-6 py-4 text-sm text-slate-700">
-                      {{ formatTime(item.checkOut?.time) }}
-                      @if (item.checkOut?.status) {
-                        <span
-                          class="ml-2 inline-flex items-center px-1.5 py-0.1 rounded text-[10px] font-bold uppercase tracking-wider"
-                          [class]="
-                            item.checkOut?.status === 'Normal'
-                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-100'
-                              : 'bg-amber-50 text-amber-700 border border-amber-100'
-                          "
-                        >
-                          {{ item.checkOut?.status }}
-                        </span>
+                    <td class="px-5 py-3.5 text-xs">
+                      <div class="font-bold text-slate-800">
+                        {{ formatTime(item.checkOut?.time) }}
+                        @if (item.checkOut?.status) {
+                          <span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                            {{ item.checkOut?.status }}
+                          </span>
+                        }
+                      </div>
+                      @if (formatCoords(item.checkOut?.location); as outLoc) {
+                        @if (hasCoords(item.checkOut?.location)) {
+                          <a
+                            [href]="'https://www.google.com/maps?q=' + item.checkOut?.location?.latitude + ',' + item.checkOut?.location?.longitude"
+                            target="_blank"
+                            class="block text-[10px] text-amber-700 hover:underline mt-0.5 max-w-[220px] truncate"
+                            [title]="outLoc"
+                          >
+                            {{ outLoc }}
+                          </a>
+                        } @else {
+                          <span class="block text-[10px] text-slate-500 mt-0.5 max-w-[220px] truncate" [title]="outLoc">{{ outLoc }}</span>
+                        }
                       }
                     </td>
-                    <td class="px-6 py-4 text-sm text-slate-700">
+                    <td class="px-5 py-3.5 text-sm font-semibold text-slate-700 whitespace-nowrap">
                       {{ formatWorkingHours(item.workingMinutes) }}
                     </td>
                   </tr>
@@ -284,325 +294,247 @@
           </table>
         </div>
 
-        <!-- History Pagination -->
-        <div
-          class="border-t border-slate-100 px-6 py-4 flex items-center justify-between bg-slate-50/50"
-        >
-          <span class="text-xs text-slate-500">
-            Showing {{ historyItems().length }} of {{ historyTotal() }} logs
-          </span>
+        <div class="border-t border-slate-100 px-6 py-3.5 flex items-center justify-between bg-slate-50/50">
+          <span class="text-xs text-slate-500">Showing {{ historyItems().length }} of {{ historyTotal() }} logs</span>
           <div class="flex gap-2">
-            <button
-              (click)="prevHistoryPage()"
-              [disabled]="historyPage() <= 1"
-              class="border border-slate-200/80 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-600 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors"
-            >
+            <button (click)="prevHistoryPage()" [disabled]="historyPage() <= 1"
+              class="border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
               Previous
             </button>
-            <button
-              (click)="nextHistoryPage()"
-              [disabled]="historyPage() * 10 >= historyTotal()"
-              class="border border-slate-200/80 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-600 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors"
-            >
+            <button (click)="nextHistoryPage()" [disabled]="historyPage() * 10 >= historyTotal()"
+              class="border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer">
               Next
             </button>
           </div>
         </div>
       </div>
     </div>
-  } @else {
-    <!-- Admin Summary Cards -->
+  } @else if (activeTab() === 'daily') {
+    <!-- DAILY ATTENDANCE REGISTER -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <!-- Total Card -->
-      <div
-        class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex items-center gap-4"
-      >
-        <div
-          class="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-5 w-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-            />
-          </svg>
-        </div>
-        <div>
-          <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-            >Total</span
-          >
-          <span class="text-xl font-bold text-slate-800">{{ totalEmployees() }}</span>
-        </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+        <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Total</span>
+        <span class="text-xl font-bold text-slate-900">{{ totalEmployees() }}</span>
       </div>
-
-      <!-- Present Card -->
-      <div
-        class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex items-center gap-4"
-      >
-        <div
-          class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-5 w-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </div>
-        <div>
-          <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-            >Present</span
-          >
-          <span class="text-xl font-bold text-slate-800">{{ totalPresent() }}</span>
-        </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+        <span class="block text-xs font-semibold text-emerald-600 uppercase tracking-wider">Present</span>
+        <span class="text-xl font-bold text-emerald-700">{{ totalPresent() }}</span>
       </div>
-
-      <!-- Late Card -->
-      <div
-        class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex items-center gap-4"
-      >
-        <div
-          class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-5 w-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </div>
-        <div>
-          <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-            >Late</span
-          >
-          <span class="text-xl font-bold text-slate-800">{{ totalLate() }}</span>
-        </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+        <span class="block text-xs font-semibold text-amber-600 uppercase tracking-wider">Late</span>
+        <span class="text-xl font-bold text-amber-700">{{ totalLate() }}</span>
       </div>
-
-      <!-- Absent Card -->
-      <div
-        class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm flex items-center gap-4"
-      >
-        <div class="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-5 w-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </div>
-        <div>
-          <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-            >Absent</span
-          >
-          <span class="text-xl font-bold text-slate-800">{{ totalAbsent() }}</span>
-        </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+        <span class="block text-xs font-semibold text-rose-600 uppercase tracking-wider">Absent</span>
+        <span class="text-xl font-bold text-rose-700">{{ totalAbsent() }}</span>
       </div>
     </div>
 
-    <!-- Filters -->
-    <div
-      class="bg-white border border-slate-200/80 rounded-2xl p-5 flex flex-col sm:flex-row gap-4 max-w-md"
-    >
-      <div class="flex-1">
-        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-          >Date Filter</label
-        >
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div class="max-w-xs w-full">
+        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Date Filter</label>
         <input
           type="date"
           [value]="date()"
           (input)="onDateChange($event)"
-          class="w-full border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all cursor-pointer"
+          class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2 text-sm outline-none cursor-pointer"
         />
       </div>
+      <button type="button" (click)="loadDaily()"
+        class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer">
+        Refresh Daily Log
+      </button>
     </div>
 
-    <!-- Table Card -->
     <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead class="bg-slate-100/90 dark:bg-slate-800/95 border-b border-slate-200 dark:border-slate-700">
             <tr>
-              <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-                Employee
-              </th>
-              <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-                Check-in
-              </th>
-              <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-                Status
-              </th>
-              <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-                Check-out
-              </th>
-              <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-                Worked (hrs)
-              </th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Employee</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Check-in &amp; Location</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Status</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Check-out &amp; Location</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Worked</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="divide-y divide-slate-100">
             @if (loading()) {
-              <tr>
-                <td colspan="5" class="px-6 py-12 text-center text-slate-400">
-                  <span class="text-sm font-medium">Loading attendance...</span>
-                </td>
-              </tr>
+              <tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 text-sm">Loading attendance...</td></tr>
             } @else if (rows().length === 0) {
-              <tr>
-                <td colspan="5" class="px-6 py-12 text-center text-slate-400">
-                  <div class="flex flex-col items-center gap-2">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      class="h-8 w-8 text-slate-300"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                      />
-                    </svg>
-                    <span class="text-sm font-medium">No attendance logs for this date</span>
-                  </div>
-                </td>
-              </tr>
+              <tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 text-sm">No attendance logs for this date</td></tr>
             } @else {
               @for (row of rows(); track row.employeeId) {
-                <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
-                  <td class="px-6 py-4 text-sm font-medium text-slate-900">
+                <tr class="hover:bg-amber-50/40 transition-colors">
+                  <td class="px-5 py-3.5 text-sm font-bold text-slate-900">
                     {{ row.employeeName }}
                     <div class="text-xs text-slate-500 font-normal">{{ row.employeeCode }}</div>
                   </td>
-                  <td class="px-6 py-4 text-sm text-slate-700">
-                    <div>{{ formatTime(row.checkIn?.time) }}</div>
-                    @if (row.checkIn?.location) {
-                      <a
-                        [href]="
-                          'https://www.google.com/maps?q=' +
-                          row.checkIn?.location?.latitude +
-                          ',' +
-                          row.checkIn?.location?.longitude
-                        "
-                        target="_blank"
-                        class="inline-flex items-center gap-0.5 text-[10px] font-mono text-indigo-600 hover:text-indigo-700 hover:underline mt-0.5"
-                        title="View on Google Maps"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          class="h-3 w-3"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
+                  <td class="px-5 py-3.5 text-xs">
+                    <div class="font-semibold text-slate-800">{{ formatTime(row.checkIn?.time) }}</div>
+                    @if (formatCoords(row.checkIn?.location); as inLoc) {
+                      @if (hasCoords(row.checkIn?.location)) {
+                        <a
+                          [href]="'https://www.google.com/maps?q=' + row.checkIn?.location?.latitude + ',' + row.checkIn?.location?.longitude"
+                          target="_blank"
+                          class="inline-flex items-center gap-0.5 text-[10px] text-amber-700 hover:underline mt-0.5 max-w-[240px] truncate"
+                          [title]="inLoc"
                         >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                          />
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                          />
-                        </svg>
-                        {{ formatCoords(row.checkIn?.location) }}
-                      </a>
+                          {{ inLoc }}
+                        </a>
+                      } @else {
+                        <div class="text-[10px] text-slate-500 mt-0.5 max-w-[240px] truncate" [title]="inLoc">{{ inLoc }}</div>
+                      }
                     }
                   </td>
-                  <td class="px-6 py-4 text-sm">
+                  <td class="px-5 py-3.5 text-xs">
                     <span
-                      class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+                      class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border"
                       [class]="
                         row.status === 'On Time'
-                          ? 'bg-emerald-50 text-emerald-700'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : row.status === 'Late'
-                            ? 'bg-amber-50 text-amber-700'
-                            : row.status === 'Not Checked In'
-                              ? 'bg-slate-100 text-slate-600'
-                              : row.status === 'Absent'
-                                ? 'bg-rose-50 text-rose-700'
-                                : 'text-slate-400'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : row.status === 'Absent'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : row.status === 'On Leave'
+                                ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
                       "
                     >
                       {{ row.status }}
                     </span>
                   </td>
-                  <td class="px-6 py-4 text-sm text-slate-700">
-                    <div>{{ formatTime(row.checkOut?.time) }}</div>
-                    @if (row.checkOut?.location) {
-                      <a
-                        [href]="
-                          'https://www.google.com/maps?q=' +
-                          row.checkOut?.location?.latitude +
-                          ',' +
-                          row.checkOut?.location?.longitude
-                        "
-                        target="_blank"
-                        class="inline-flex items-center gap-0.5 text-[10px] font-mono text-indigo-600 hover:text-indigo-700 hover:underline mt-0.5"
-                        title="View on Google Maps"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          class="h-3 w-3"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
+                  <td class="px-5 py-3.5 text-xs">
+                    <div class="font-semibold text-slate-800">{{ formatTime(row.checkOut?.time) }}</div>
+                    @if (formatCoords(row.checkOut?.location); as outLoc) {
+                      @if (hasCoords(row.checkOut?.location)) {
+                        <a
+                          [href]="'https://www.google.com/maps?q=' + row.checkOut?.location?.latitude + ',' + row.checkOut?.location?.longitude"
+                          target="_blank"
+                          class="inline-flex items-center gap-0.5 text-[10px] text-amber-700 hover:underline mt-0.5 max-w-[240px] truncate"
+                          [title]="outLoc"
                         >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                          />
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                          />
-                        </svg>
-                        {{ formatCoords(row.checkOut?.location) }}
-                      </a>
+                          {{ outLoc }}
+                        </a>
+                      } @else {
+                        <div class="text-[10px] text-slate-500 mt-0.5 max-w-[240px] truncate" [title]="outLoc">{{ outLoc }}</div>
+                      }
                     }
                   </td>
-                  <td class="px-6 py-4 text-sm text-slate-700">{{ row.workingMinutes }}</td>
+                  <td class="px-5 py-3.5 text-sm font-semibold text-slate-700">
+                    {{ formatWorkingHours(row.workingMinutes) }}
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else {
+    <!-- MONTHLY HOUR TARGETS VIEW -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+        <span class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Active Staff</span>
+        <span class="text-xl font-bold text-slate-900 mt-1 block">{{ monthlyRows().length }}</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+        <span class="block text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Target Met</span>
+        <span class="text-xl font-bold text-emerald-700 mt-1 block">{{ monthlyMetCount() }}</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+        <span class="block text-[11px] font-bold text-amber-600 uppercase tracking-wider">Hours Shortfall</span>
+        <span class="text-xl font-bold text-amber-700 mt-1 block">{{ monthlyShortfallCount() }}</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+        <span class="block text-[11px] font-bold text-rose-600 uppercase tracking-wider">Est. Hourly Cuts</span>
+        <span class="text-xl font-bold text-rose-700 mt-1 block">৳{{ monthlyTotalDeductions().toLocaleString('en-US', { maximumFractionDigits: 2 }) }}</span>
+      </div>
+    </div>
+
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div class="max-w-xs w-full">
+        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Month Filter</label>
+        <input
+          type="month"
+          [value]="selectedMonth()"
+          (change)="onMonthChange($event)"
+          class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none cursor-pointer font-medium"
+        />
+      </div>
+      <button type="button" (click)="loadMonthlyHours()"
+        class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition cursor-pointer">
+        Refresh Summary
+      </button>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-100/90 dark:bg-slate-800/95 border-b border-slate-200 dark:border-slate-700">
+            <tr>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Employee</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Target Hrs</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Worked Hrs</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Fulfillment</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Shortfall / OT</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Hourly Rate</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Est. Hourly Cut</th>
+              <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Rule</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @if (monthlyLoading()) {
+              <tr><td colspan="8" class="px-6 py-12 text-center text-slate-400 text-sm">Loading monthly hour targets...</td></tr>
+            } @else if (monthlyRows().length === 0) {
+              <tr><td colspan="8" class="px-6 py-12 text-center text-slate-400 text-sm">No active employee records found</td></tr>
+            } @else {
+              @for (row of monthlyRows(); track row.employeeId) {
+                <tr class="hover:bg-amber-50/40 transition-colors">
+                  <td class="px-5 py-3.5">
+                    <div class="text-sm font-bold text-slate-900">{{ row.employeeName }}</div>
+                    <div class="text-xs text-slate-500">{{ row.employeeCode }} @if (row.designation) { · {{ row.designation }} }</div>
+                  </td>
+                  <td class="px-5 py-3.5 text-sm font-semibold text-slate-700">{{ row.monthlyTargetHours }}h</td>
+                  <td class="px-5 py-3.5 text-sm font-bold text-slate-900">{{ row.workedHours }}h <span class="text-[11px] font-normal text-slate-400">({{ row.daysWorked }}d)</span></td>
+                  <td class="px-5 py-3.5 w-40">
+                    <div class="flex items-center gap-2">
+                      <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          class="h-full rounded-full transition-all"
+                          [class]="row.fulfillmentPercent >= 100 ? 'bg-emerald-500' : (row.fulfillmentPercent >= 75 ? 'bg-amber-500' : 'bg-rose-500')"
+                          [style.width.%]="row.fulfillmentPercent"
+                        ></div>
+                      </div>
+                      <span class="text-xs font-bold text-slate-600 w-9 text-right">{{ row.fulfillmentPercent }}%</span>
+                    </div>
+                  </td>
+                  <td class="px-5 py-3.5 text-xs font-bold">
+                    @if (row.shortfallHours > 0) {
+                      <span class="text-rose-600">-{{ row.shortfallHours }}h short</span>
+                    } @else if (row.overtimeHours > 0) {
+                      <span class="text-emerald-600">+{{ row.overtimeHours }}h OT</span>
+                    } @else {
+                      <span class="text-emerald-600">Target Met</span>
+                    }
+                  </td>
+                  <td class="px-5 py-3.5 text-sm text-slate-700">৳{{ row.hourlyRate.toLocaleString('en-US') }}/hr</td>
+                  <td class="px-5 py-3.5 text-sm font-bold">
+                    @if (row.estimatedHourlyDeduction > 0) {
+                      <span class="text-rose-600">-৳{{ row.estimatedHourlyDeduction.toLocaleString('en-US') }}</span>
+                    } @else {
+                      <span class="text-slate-400">—</span>
+                    }
+                  </td>
+                  <td class="px-5 py-3.5">
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                      [class]="row.hourlyDeductionEnabled ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-500 border-slate-200'"
+                    >
+                      {{ row.hourlyDeductionEnabled ? 'Active' : 'Exempt' }}
+                    </span>
+                  </td>
                 </tr>
               }
             }

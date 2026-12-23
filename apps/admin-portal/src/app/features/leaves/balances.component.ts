@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { catchError, finalize, tap, takeUntil } from 'rxjs/operators';
 import { ToastrService } from 'ngx-toastr';
@@ -17,7 +18,7 @@ import { LeaveService, LeaveBalance } from '../../core/services/leave.service';
   selector: 'wfm-leave-balances',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink, RouterLinkActive],
   templateUrl: './balances.component.html',
 })
 export class LeaveBalancesComponent implements OnInit, OnDestroy {

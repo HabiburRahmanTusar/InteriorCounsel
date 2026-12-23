@@ -5,6 +5,9 @@ const automationService = require('../services/automation.service');
 const apiResponse = require('../utils/apiResponse');
 const { dayjs } = require('../utils/time');
 
+const EMP_POPULATE_FIELDS =
+  'name employeeId designation department role status email salary salaryStructure yearlyLeaveAllowance monthlyTargetHours hourlyDeductionEnabled unusedLeaveEncashmentEnabled excessLeaveDeductionEnabled attendanceDeductionDays';
+
 exports.overview = async (req, res, next) => {
   try {
     const month = req.query.month || dayjs().tz('Asia/Dhaka').format('YYYY-MM');
@@ -19,7 +22,7 @@ exports.overview = async (req, res, next) => {
     }
 
     const items = await SalaryRecord.find({ month })
-      .populate('employeeId', 'name employeeId designation status email salary')
+      .populate('employeeId', EMP_POPULATE_FIELDS)
       .sort({ createdAt: -1 });
 
     return apiResponse.ok(res, items);
@@ -33,7 +36,7 @@ exports.reports = async (req, res, next) => {
     const month = req.query.month || dayjs().tz('Asia/Dhaka').format('YYYY-MM');
 
     const items = await SalaryRecord.find({ month })
-      .populate('employeeId', 'name employeeId designation email status salary')
+      .populate('employeeId', EMP_POPULATE_FIELDS)
       .sort({ createdAt: -1 });
 
     return apiResponse.ok(res, items);
@@ -45,14 +48,58 @@ exports.reports = async (req, res, next) => {
 exports.recalculate = async (req, res, next) => {
   try {
     const month = req.body.month || req.query.month || dayjs().tz('Asia/Dhaka').format('YYYY-MM');
+    const options = {};
+    if (req.body.includeLeaveEncashment !== undefined) {
+      options.includeLeaveEncashment = Boolean(req.body.includeLeaveEncashment);
+    }
 
-    await automationService.evaluateAllActive(month);
+    await automationService.evaluateAllActive(month, options);
 
     const items = await SalaryRecord.find({ month })
-      .populate('employeeId', 'name employeeId designation status email salary')
+      .populate('employeeId', EMP_POPULATE_FIELDS)
       .sort({ createdAt: -1 });
 
     return apiResponse.ok(res, items, 'Payroll calculations refreshed successfully');
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.toggleEncashment = async (req, res, next) => {
+  try {
+    const record = await SalaryRecord.findById(req.params.id);
+    if (!record) {
+      const error = new Error('Salary record not found');
+      error.status = 404;
+      throw error;
+    }
+    if (record.status === 'Paid') {
+      const error = new Error('Cannot modify a locked Paid salary record');
+      error.status = 400;
+      throw error;
+    }
+
+    await automationService.recalculateSalary(record.employeeId, record.month, {
+      includeLeaveEncashment: Boolean(req.body.include),
+    });
+
+    const populated = await SalaryRecord.findById(record._id).populate(
+      'employeeId',
+      EMP_POPULATE_FIELDS,
+    );
+
+    return apiResponse.ok(res, populated, 'Due leave encashment updated');
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.structures = async (req, res, next) => {
+  try {
+    const employees = await User.find({ role: { $ne: 'admin' }, status: 'active' })
+      .select(EMP_POPULATE_FIELDS)
+      .sort({ name: 1 });
+    return apiResponse.ok(res, employees);
   } catch (err) {
     return next(err);
   }
@@ -73,7 +120,7 @@ exports.pay = async (req, res, next) => {
 
     const populated = await SalaryRecord.findById(record._id).populate(
       'employeeId',
-      'name employeeId designation status email salary',
+      EMP_POPULATE_FIELDS,
     );
 
     return apiResponse.ok(res, populated, 'Salary marked as Paid successfully');

@@ -16,7 +16,24 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, select: false },
     phone: { type: String, trim: true },
     designation: { type: String, trim: true },
+    department: { type: String, trim: true },
     salary: { type: Number, min: 0, default: 0 },
+    salaryStructure: {
+      basic: { type: Number, min: 0, default: 0 },
+      houseRent: { type: Number, min: 0, default: 0 },
+      medical: { type: Number, min: 0, default: 0 },
+      transport: { type: Number, min: 0, default: 0 },
+      food: { type: Number, min: 0, default: 0 },
+      otherAllowance: { type: Number, min: 0, default: 0 },
+      providentFund: { type: Number, min: 0, default: 0 },
+      tax: { type: Number, min: 0, default: 0 },
+      grossSalary: { type: Number, min: 0, default: 0 },
+    },
+    yearlyLeaveAllowance: { type: Number, min: 0, default: 20 },
+    monthlyTargetHours: { type: Number, min: 0, default: 208 },
+    hourlyDeductionEnabled: { type: Boolean, default: true },
+    unusedLeaveEncashmentEnabled: { type: Boolean, default: true },
+    excessLeaveDeductionEnabled: { type: Boolean, default: true },
     attendanceDeductionDays: { type: Number, default: 3, min: 1 }, // Odoo: Late Days per Deduction (e.g. 3 = 1 day salary deduction per 3 late check-ins in month)
     role: { type: String, default: 'employee' },
     customMenus: [{ type: String }],
@@ -65,6 +82,46 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+// Sync salary and salaryStructure.grossSalary
+userSchema.pre('save', function syncSalaryStructure(next) {
+  const s = this.salaryStructure || {};
+  const earningsSum =
+    (Number(s.basic) || 0) +
+    (Number(s.houseRent) || 0) +
+    (Number(s.medical) || 0) +
+    (Number(s.transport) || 0) +
+    (Number(s.food) || 0) +
+    (Number(s.otherAllowance) || 0);
+
+  if (earningsSum > 0) {
+    this.salaryStructure = {
+      basic: Number(s.basic) || 0,
+      houseRent: Number(s.houseRent) || 0,
+      medical: Number(s.medical) || 0,
+      transport: Number(s.transport) || 0,
+      food: Number(s.food) || 0,
+      otherAllowance: Number(s.otherAllowance) || 0,
+      providentFund: Number(s.providentFund) || 0,
+      tax: Number(s.tax) || 0,
+      grossSalary: earningsSum,
+    };
+    this.salary = earningsSum;
+  } else if (Number(this.salary) > 0) {
+    this.salaryStructure = {
+      basic: Number(this.salary),
+      houseRent: 0,
+      medical: 0,
+      transport: 0,
+      food: 0,
+      otherAllowance: 0,
+      providentFund: Number(s.providentFund) || 0,
+      tax: Number(s.tax) || 0,
+      grossSalary: Number(this.salary),
+    };
+  }
+  return next();
+});
 
 // Password hashing hook
 userSchema.pre('save', async function hashPassword(next) {

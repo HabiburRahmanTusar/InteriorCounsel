@@ -1,5 +1,7 @@
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Attendance = require('../models/Attendance');
+const LeavePolicy = require('../models/LeavePolicy');
 const { checkInStatus, checkOutStatus, workingMinutes, dayjs } = require('../utils/time');
 const automationService = require('./automation.service');
 
@@ -51,16 +53,29 @@ exports.getStatus = async function getStatus(userId) {
   };
 };
 
+function normalizeLocation(loc) {
+  if (!loc) return undefined;
+  if (typeof loc === 'string') {
+    const trimmed = loc.trim();
+    return trimmed ? { address: trimmed } : undefined;
+  }
+  const hasLat = typeof loc.latitude === 'number' && Number.isFinite(loc.latitude);
+  const hasLon = typeof loc.longitude === 'number' && Number.isFinite(loc.longitude);
+  const address = typeof loc.address === 'string' && loc.address.trim() ? loc.address.trim() : undefined;
+  if (!hasLat && !hasLon && !address) return undefined;
+  const result = {};
+  if (hasLat) result.latitude = loc.latitude;
+  if (hasLon) result.longitude = loc.longitude;
+  if (address) result.address = address;
+  else if (hasLat && hasLon) result.address = `${loc.latitude.toFixed(5)}, ${loc.longitude.toFixed(5)}`;
+  return result;
+}
+
 exports.checkIn = async function checkIn({ userId, latitude, longitude, address }) {
   const user = await User.findById(userId).populate('shiftId');
   if (!user) {
     const error = new Error('User not found');
     error.status = 404;
-    throw error;
-  }
-  if (!user.shiftId) {
-    const error = new Error('User has no assigned shift');
-    error.status = 400;
     throw error;
   }
 
@@ -74,12 +89,29 @@ exports.checkIn = async function checkIn({ userId, latitude, longitude, address 
   }
 
   const checkInTime = new Date();
-  const status = checkInStatus(checkInTime, user.shiftId);
-  const { getLateMinutes } = require('../utils/time');
-  const lateMinutes = getLateMinutes(checkInTime, user.shiftId);
+  let status = 'On Time';
+  let lateMinutes = 0;
+
+  if (user.shiftId && user.shiftId.startTime) {
+    status = checkInStatus(checkInTime, user.shiftId);
+    const { getLateMinutes } = require('../utils/time');
+    lateMinutes = getLateMinutes(checkInTime, user.shiftId);
+  } else {
+    // Default 09:30 AM Asia/Dhaka threshold when user has no assigned shift
+    const localIn = dayjs(checkInTime).tz('Asia/Dhaka');
+    const actualMinutes = localIn.hour() * 60 + localIn.minute();
+    const thresholdMinutes = 9 * 60 + 30;
+    lateMinutes = Math.max(0, actualMinutes - thresholdMinutes);
+    status = lateMinutes > 0 ? 'Late' : 'On Time';
+  }
+
   const isLate = lateMinutes > 0;
   const overview = calculateLateOverview(lateMinutes);
   const timeParts = format12HourParts(checkInTime);
+  const resolvedAddress =
+    address && String(address).trim()
+      ? String(address).trim()
+      : `${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)}`;
 
   const record = await Attendance.findOneAndUpdate(
     { employeeId: userId, attendanceDate: localToday },
@@ -94,7 +126,7 @@ exports.checkIn = async function checkIn({ userId, latitude, longitude, address 
       checkIn: {
         time: checkInTime,
         status,
-        location: { latitude, longitude, address },
+        location: { latitude, longitude, address: resolvedAddress },
         lateMinutes,
       },
     },
@@ -118,11 +150,6 @@ exports.checkOut = async function checkOut({ userId, latitude, longitude, addres
     error.status = 404;
     throw error;
   }
-  if (!user.shiftId) {
-    const error = new Error('User has no assigned shift');
-    error.status = 400;
-    throw error;
-  }
 
   const localToday = dayjs().tz('Asia/Dhaka').startOf('day').toDate();
 
@@ -139,15 +166,22 @@ exports.checkOut = async function checkOut({ userId, latitude, longitude, addres
   }
 
   const checkOutTime = new Date();
-  const status = checkOutStatus(checkOutTime, user.shiftId, record.checkIn.time);
+  const status =
+    user.shiftId && user.shiftId.endTime
+      ? checkOutStatus(checkOutTime, user.shiftId, record.checkIn.time)
+      : 'Normal';
   const minutes = workingMinutes(record.checkIn.time, checkOutTime);
   const timeParts = format12HourParts(checkOutTime);
   const workingHoursDisplay = formatWorkingHours(minutes);
+  const resolvedAddress =
+    address && String(address).trim()
+      ? String(address).trim()
+      : `${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)}`;
 
   record.checkOut = {
     time: checkOutTime,
     status,
-    location: { latitude, longitude, address },
+    location: { latitude, longitude, address: resolvedAddress },
   };
   record.workingMinutes = minutes;
   record.workingHoursDisplay = workingHoursDisplay;
@@ -200,7 +234,21 @@ exports.generateTodayRoster = async function generateTodayRoster() {
  * Supports Odoo-style manual 12-hour AM/PM and Status overrides
  */
 exports.recordManualAttendance = async function recordManualAttendance(data) {
-  const { employeeId, date, status = 'present', checkInTime, checkInPeriod, checkOutTime, checkOutPeriod, note } = data;
+  const {
+    employeeId,
+    date,
+    status = 'present',
+    checkInTime,
+    checkInPeriod,
+    checkOutTime,
+    checkOutPeriod,
+    checkInLocation,
+    checkOutLocation,
+    note,
+  } = data;
+
+  const normalizedInLoc = normalizeLocation(checkInLocation);
+  const normalizedOutLoc = normalizeLocation(checkOutLocation);
 
   const user = (mongoose.Types.ObjectId.isValid(employeeId) ? await User.findById(employeeId).populate('shiftId') : await User.findOne({ employeeId }).populate('shiftId')) || await User.findOne({ employeeId }).populate('shiftId');
   if (!user) {
@@ -224,7 +272,7 @@ exports.recordManualAttendance = async function recordManualAttendance(data) {
     overview = 'Absent';
   } else {
     // status === 'present'
-    if (checkInTime && user.shiftId) {
+    if (checkInTime) {
       // Parse 12-hour string to 24h
       const [hStr, mStr] = checkInTime.split(':');
       let h = parseInt(hStr, 10);
@@ -233,12 +281,16 @@ exports.recordManualAttendance = async function recordManualAttendance(data) {
       if (checkInPeriod === 'AM' && h === 12) h = 0;
 
       const inDate = dayjs(targetDate).hour(h).minute(m).second(0).toDate();
-      const [shStr, smStr] = user.shiftId.startTime.split(':');
-      const shiftStartMinutes = parseInt(shStr, 10) * 60 + parseInt(smStr, 10);
-      const grace = user.shiftId.gracePeriod || 0;
+      let thresholdMinutes = 9 * 60 + 30; // Default 09:30 AM fallback
+      if (user.shiftId && user.shiftId.startTime) {
+        const [shStr, smStr] = user.shiftId.startTime.split(':');
+        const shiftStartMinutes = parseInt(shStr, 10) * 60 + parseInt(smStr, 10);
+        const grace = user.shiftId.gracePeriod || 0;
+        thresholdMinutes = shiftStartMinutes + grace;
+      }
       const actualCheckInMinutes = h * 60 + m;
 
-      const diff = actualCheckInMinutes - (shiftStartMinutes + grace);
+      const diff = actualCheckInMinutes - thresholdMinutes;
       if (diff > 0) {
         late = true;
         overview = calculateLateOverview(diff);
@@ -251,6 +303,7 @@ exports.recordManualAttendance = async function recordManualAttendance(data) {
         time: inDate,
         status: late ? 'Late' : 'On Time',
         lateMinutes: Math.max(0, diff),
+        ...(normalizedInLoc ? { location: normalizedInLoc } : {}),
       };
 
       if (checkOutTime) {
@@ -265,6 +318,7 @@ exports.recordManualAttendance = async function recordManualAttendance(data) {
         checkOutObj = {
           time: outDate,
           status: 'Normal',
+          ...(normalizedOutLoc ? { location: normalizedOutLoc } : {}),
         };
       }
     } else {
@@ -358,20 +412,35 @@ exports.history = async function history({ userId, from, to, page, limit }) {
 
 exports.daily = async function daily({ date }) {
   const targetDate = dayjs(date).tz('Asia/Dhaka').startOf('day').toDate();
-  const userQuery = { status: 'active', role: { $ne: 'admin' } };
-
-  const users = await User.find(userQuery).populate('shiftId');
   const attendanceLogs = await Attendance.find({ attendanceDate: targetDate });
-
   const logMap = new Map(attendanceLogs.map((log) => [log.employeeId.toString(), log]));
+  const loggedUserIds = Array.from(logMap.keys());
+
+  const users = await User.find({
+    status: 'active',
+    $or: [{ role: { $ne: 'admin' } }, { _id: { $in: loggedUserIds } }],
+  }).populate('shiftId');
 
   return users.map((user) => {
     const log = logMap.get(user._id.toString());
+    let displayStatus = 'Not Checked In';
+    if (log) {
+      if (log.status === 'absent') {
+        displayStatus = 'Absent';
+      } else if (log.status === 'leave') {
+        displayStatus = 'On Leave';
+      } else if (log.late || log.checkIn?.status === 'Late') {
+        displayStatus = 'Late';
+      } else if (log.checkIn?.time) {
+        displayStatus = 'On Time';
+      }
+    }
+
     return {
       employeeId: user._id,
       employeeName: user.name,
       employeeCode: user.employeeId,
-      status: log?.status || 'present',
+      status: displayStatus,
       late: log?.late || false,
       overview: log?.overview || (log?.checkIn ? (log.late ? 'Late' : 'ON Time') : 'Not Checked In'),
       workingHoursDisplay: log?.workingHoursDisplay || '00 H 00 Min',
@@ -381,7 +450,84 @@ exports.daily = async function daily({ date }) {
       checkOutPeriod: log?.checkOutPeriod,
       checkIn: log?.checkIn,
       checkOut: log?.checkOut,
+      note: log?.note || '',
       workingMinutes: log?.workingMinutes || 0,
+    };
+  });
+};
+
+exports.getMonthlyHoursSummary = async function getMonthlyHoursSummary(monthStr) {
+  const targetMonth = monthStr || dayjs().tz('Asia/Dhaka').format('YYYY-MM');
+  const year = dayjs(targetMonth).year();
+  const startOfMonth = dayjs(targetMonth).tz('Asia/Dhaka').startOf('month').toDate();
+  const endOfMonth = dayjs(targetMonth).tz('Asia/Dhaka').endOf('month').toDate();
+
+  const [employees, attendances, activePolicies] = await Promise.all([
+    User.find({ status: 'active', role: { $ne: 'admin' } })
+      .select('name employeeId designation department salary salaryStructure monthlyTargetHours hourlyDeductionEnabled employeeType')
+      .sort({ name: 1 }),
+    Attendance.find({ attendanceDate: { $gte: startOfMonth, $lte: endOfMonth } }),
+    LeavePolicy.find({ year, status: 'Active' }),
+  ]);
+
+  const defaultPolicy = activePolicies.find((p) => p.isDefault) || activePolicies[0] || null;
+  const attMap = new Map();
+  for (const att of attendances) {
+    const key = att.employeeId.toString();
+    if (!attMap.has(key)) attMap.set(key, []);
+    attMap.get(key).push(att);
+  }
+
+  return employees.map((emp) => {
+    const empAtts = attMap.get(emp._id.toString()) || [];
+    const empPolicy =
+      (emp.employeeType
+        ? activePolicies.find((p) =>
+            (p.employeeTypes || []).some((et) => et.toString() === emp.employeeType.toString()),
+          )
+        : null) || defaultPolicy;
+
+    const workedMinutes = empAtts.reduce((sum, a) => sum + (a.workingMinutes || 0), 0);
+    const workedHours = Number((workedMinutes / 60).toFixed(2));
+    const daysWorked = empAtts.filter((a) => a.status === 'present' || a.workingMinutes > 0 || a.checkIn?.time).length;
+    const lateDays = empAtts.filter((a) => a.late || a.checkIn?.status === 'Late').length;
+
+    const monthlyTargetHours =
+      emp.monthlyTargetHours !== undefined && emp.monthlyTargetHours !== null
+        ? Number(emp.monthlyTargetHours)
+        : Number(empPolicy?.monthlyTargetHoursDefault ?? 208);
+
+    const shortfallHours = Number(Math.max(0, monthlyTargetHours - workedHours).toFixed(2));
+    const overtimeHours = Number(Math.max(0, workedHours - monthlyTargetHours).toFixed(2));
+    const fulfillmentPercent =
+      monthlyTargetHours > 0 ? Math.min(100, Math.round((workedHours / monthlyTargetHours) * 100)) : 100;
+
+    const grossSalary = Number(emp.salaryStructure?.grossSalary || emp.salary || 0);
+    const hourlyRate = monthlyTargetHours > 0 ? Number((grossSalary / monthlyTargetHours).toFixed(2)) : 0;
+    const hourlyDeductionEnabled =
+      emp.hourlyDeductionEnabled !== false && empPolicy?.hourlyShortfallDeductionEnabled !== false;
+    const estimatedHourlyDeduction = hourlyDeductionEnabled
+      ? Number(Math.min(grossSalary, shortfallHours * hourlyRate).toFixed(2))
+      : 0;
+
+    return {
+      employeeId: emp._id,
+      employeeCode: emp.employeeId,
+      employeeName: emp.name,
+      designation: emp.designation || '',
+      department: emp.department || '',
+      month: targetMonth,
+      monthlyTargetHours,
+      workedHours,
+      daysWorked,
+      lateDays,
+      shortfallHours,
+      overtimeHours,
+      fulfillmentPercent,
+      grossSalary,
+      hourlyRate,
+      hourlyDeductionEnabled,
+      estimatedHourlyDeduction,
     };
   });
 };

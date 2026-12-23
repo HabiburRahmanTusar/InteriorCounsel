@@ -284,6 +284,14 @@ export const routes: Routes = [
               import('./features/salary/overview.component').then((m) => m.SalaryOverviewComponent),
           },
           {
+            path: 'structures',
+            title: 'Salary Structures',
+            loadComponent: () =>
+              import('./features/salary/salary-structure.component').then(
+                (m) => m.SalaryStructureComponent,
+              ),
+          },
+          {
             path: 'reports',
             title: 'Salary Reports',
             loadComponent: () =>

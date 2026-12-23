@@ -31,6 +31,13 @@ export interface LeavePolicy {
   year: number;
   status?: 'Draft' | 'Active' | 'Archived';
   isDefault?: boolean;
+  yearlyLeaveLimit?: number;
+  encashUnusedLeave?: boolean;
+  encashmentRateBasis?: 'gross_daily' | 'basic_daily';
+  allowExcessLeaveWithDeduction?: boolean;
+  excessLeaveDeductionBasis?: 'gross_daily' | 'basic_daily';
+  monthlyTargetHoursDefault?: number;
+  hourlyShortfallDeductionEnabled?: boolean;
   leaveAllocations: LeaveAllocation[];
 }
 
@@ -42,6 +49,10 @@ export class AdminPolicyService {
   // Leave Types
   getLeaveTypes(): Observable<LeaveType[]> {
     return this.http.get<LeaveType[]>(`${this.baseUrl}/leave-types`);
+  }
+
+  createLeaveType(payload: Partial<LeaveType>): Observable<LeaveType> {
+    return this.http.post<LeaveType>(`${this.baseUrl}/leave-types`, payload);
   }
 
   // Employee Types

@@ -24,6 +24,18 @@ export interface EmployeeDocument {
   uploadedAt?: string;
 }
 
+export interface EmployeeSalaryStructure {
+  basic: number;
+  houseRent: number;
+  medical: number;
+  transport: number;
+  food: number;
+  otherAllowance: number;
+  providentFund: number;
+  tax: number;
+  grossSalary?: number;
+}
+
 export interface Employee {
   id: string;
   employeeId: string;
@@ -33,6 +45,13 @@ export interface Employee {
   designation?: string;
   department?: string;
   salary?: number;
+  salaryStructure?: EmployeeSalaryStructure;
+  yearlyLeaveAllowance?: number;
+  monthlyTargetHours?: number;
+  hourlyDeductionEnabled?: boolean;
+  unusedLeaveEncashmentEnabled?: boolean;
+  excessLeaveDeductionEnabled?: boolean;
+  attendanceDeductionDays?: number;
   role: UserRole;
   shiftId?: string;
   employeeType?: string | any;

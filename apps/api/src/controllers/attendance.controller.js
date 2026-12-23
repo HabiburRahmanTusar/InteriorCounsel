@@ -80,6 +80,15 @@ exports.daily = async (req, res, next) => {
   }
 };
 
+exports.monthlyHours = async (req, res, next) => {
+  try {
+    const data = await attendanceService.getMonthlyHoursSummary(req.query.month);
+    return apiResponse.ok(res, data);
+  } catch (err) {
+    return next(err);
+  }
+};
+
 // Odoo Action: Create Today's Roster for All Active Staff
 exports.generateTodayRoster = async (req, res, next) => {
   try {

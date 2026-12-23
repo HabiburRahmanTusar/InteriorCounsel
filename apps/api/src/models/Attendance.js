@@ -12,9 +12,9 @@ const CHECK_OUT_STATUSES = ['Normal', 'Early Leave', 'Late Checkout'];
 
 const geoPointSchema = new mongoose.Schema(
   {
-    latitude: { type: Number, required: true, min: -90, max: 90 },
-    longitude: { type: Number, required: true, min: -180, max: 180 },
-    address: { type: String },
+    latitude: { type: Number, required: false, min: -90, max: 90 },
+    longitude: { type: Number, required: false, min: -180, max: 180 },
+    address: { type: String, trim: true },
   },
   { _id: false },
 );

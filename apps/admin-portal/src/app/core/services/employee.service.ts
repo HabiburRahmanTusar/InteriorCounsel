@@ -48,4 +48,8 @@ export class EmployeeService {
   assignShift(id: string, shiftId: string): Observable<Employee> {
     return this.http.put<Employee>(`${this.baseUrl}/${id}/shift`, { shiftId });
   }
+
+  updateSalaryStructure(id: string, payload: any): Observable<Employee> {
+    return this.http.put<Employee>(`${this.baseUrl}/${id}/salary-structure`, payload);
+  }
 }

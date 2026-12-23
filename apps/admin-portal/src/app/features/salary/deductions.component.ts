@@ -6,6 +6,7 @@ import {
   inject,
   OnDestroy,
 } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { catchError, finalize, tap, takeUntil } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
@@ -15,7 +16,7 @@ import { SalaryService, DeductionLogRecord } from '../../core/services/salary.se
   selector: 'wfm-deductions-history',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [],
+  imports: [RouterLink, RouterLinkActive],
   templateUrl: './deductions.component.html',
 })
 export class DeductionHistoryComponent implements OnDestroy {

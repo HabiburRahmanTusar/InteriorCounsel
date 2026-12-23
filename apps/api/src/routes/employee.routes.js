@@ -19,5 +19,6 @@ router.post('/', rbac('admin', 'hr'), validate(schemas.create), ctrl.create);
 router.put('/:id', rbac('admin', 'hr'), validate(schemas.update), ctrl.update);
 router.delete('/:id', rbac('admin'), ctrl.remove);
 router.put('/:id/shift', rbac('admin', 'hr'), validate(schemas.assignShift), ctrl.assignShift);
+router.put('/:id/salary-structure', rbac('admin', 'hr'), validate(schemas.salaryStructure), ctrl.updateSalaryStructure);
 
 module.exports = router;

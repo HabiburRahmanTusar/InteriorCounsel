@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { Subject, of } from 'rxjs';
 import { catchError, finalize, tap, takeUntil } from 'rxjs/operators';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { ApprovalWorkflowService, ApprovalWorkflow, ApprovalStage } from '../../../core/services/approval-workflow.service';
 import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
@@ -11,7 +12,7 @@ import { DeleteConfirmModalComponent } from '../../../shared/components/delete-c
   selector: 'wfm-workflow-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
+  imports: [CommonModule, FormsModule, RouterLink, RouterLinkActive, DeleteConfirmModalComponent],
   templateUrl: './workflow-settings.component.html',
 })
 export class WorkflowSettingsComponent implements OnInit, OnDestroy {

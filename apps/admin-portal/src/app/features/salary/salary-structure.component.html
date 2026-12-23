@@ -1,0 +1,249 @@
+<div class="space-y-6">
+  <!-- Payroll Navigation Tabs -->
+  <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+    <a routerLink="/salary/overview" routerLinkActive="bg-amber-500 text-slate-950 font-bold"
+      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+      Payroll Overview
+    </a>
+    <a routerLink="/salary/structures" routerLinkActive="bg-amber-500 text-slate-950 font-bold"
+      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+      Salary Structures
+    </a>
+    <a routerLink="/salary/deductions" routerLinkActive="bg-amber-500 text-slate-950 font-bold"
+      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+      Deduction History
+    </a>
+    <a routerLink="/salary/reports" routerLinkActive="bg-amber-500 text-slate-950 font-bold"
+      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+      Salary Reports
+    </a>
+  </div>
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div class="space-y-1">
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Salary Structures &amp; HR Rules</h1>
+      <p class="text-sm text-slate-500">Configure per-employee earnings breakdown, monthly working-hour target, and yearly leave rules.</p>
+    </div>
+    <input
+      type="text"
+      [value]="searchQuery()"
+      (input)="searchQuery.set($any($event.target).value)"
+      placeholder="Search employee name, ID, role..."
+      class="w-full sm:w-72 border border-slate-200 bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2 text-sm outline-none"
+    />
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Staff</div>
+      <div class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ employees().length }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Monthly Gross Payroll</div>
+      <div class="text-2xl font-bold text-slate-900 dark:text-white mt-1">৳{{ totalGrossPayroll().toLocaleString('en-US') }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Avg Monthly Target</div>
+      <div class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ avgTargetHours() }} hrs</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Avg Yearly Leave</div>
+      <div class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ avgYearlyLeave() }} days</div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-100/90 dark:bg-slate-800/95 border-b border-slate-200 dark:border-slate-700">
+            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-5 py-3.5">Employee</th>
+            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-5 py-3.5">Basic</th>
+            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-5 py-3.5">Allowances</th>
+            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-5 py-3.5">Fixed Ded.</th>
+            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-5 py-3.5">Gross Salary</th>
+            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-5 py-3.5">Target Hrs &amp; Rate</th>
+            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-5 py-3.5">Yearly Leave</th>
+            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-5 py-3.5">Active Rules</th>
+            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-5 py-3.5 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          @if (loading()) {
+            <tr>
+              <td colspan="9" class="px-5 py-12 text-center text-slate-400 text-sm">Loading salary structures...</td>
+            </tr>
+          } @else if (filteredEmployees().length === 0) {
+            <tr>
+              <td colspan="9" class="px-5 py-12 text-center text-slate-400 text-sm">No matching employees found</td>
+            </tr>
+          } @else {
+            @for (emp of filteredEmployees(); track emp._id) {
+              <tr (click)="openConfigModal(emp)" class="cursor-pointer hover:bg-amber-50/40 dark:hover:bg-slate-800/50 transition-colors">
+                <td class="px-5 py-3.5">
+                  <div class="text-sm font-bold text-slate-900 dark:text-white">{{ emp.name }}</div>
+                  <div class="text-xs text-slate-500">{{ emp.employeeId }} @if (emp.designation) { · {{ emp.designation }} }</div>
+                </td>
+                <td class="px-5 py-3.5 text-sm font-medium text-slate-700 dark:text-slate-200">৳{{ getBasic(emp).toLocaleString('en-US') }}</td>
+                <td class="px-5 py-3.5 text-sm text-emerald-700">+৳{{ getAllowances(emp).toLocaleString('en-US') }}</td>
+                <td class="px-5 py-3.5 text-sm text-rose-600">
+                  @if (getFixedDeductions(emp) > 0) {
+                    -৳{{ getFixedDeductions(emp).toLocaleString('en-US') }}
+                  } @else {
+                    <span class="text-slate-400">—</span>
+                  }
+                </td>
+                <td class="px-5 py-3.5 text-sm font-bold text-amber-700">৳{{ getGross(emp).toLocaleString('en-US') }}</td>
+                <td class="px-5 py-3.5 text-xs">
+                  <div class="font-bold text-slate-800 dark:text-slate-200">{{ emp.monthlyTargetHours ?? 208 }} hrs/mo</div>
+                  <div class="text-slate-500">৳{{ getHourlyRate(emp).toLocaleString('en-US') }}/hr</div>
+                </td>
+                <td class="px-5 py-3.5 text-sm font-bold text-slate-800 dark:text-slate-200">{{ emp.yearlyLeaveAllowance ?? 20 }}d</td>
+                <td class="px-5 py-3.5">
+                  <div class="flex flex-wrap gap-1">
+                    @if (emp.hourlyDeductionEnabled !== false) {
+                      <span class="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-700">Hourly Cut</span>
+                    }
+                    @if (emp.unusedLeaveEncashmentEnabled !== false) {
+                      <span class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700">Due Pay</span>
+                    }
+                    @if (emp.excessLeaveDeductionEnabled !== false) {
+                      <span class="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-[10px] font-bold text-rose-700">Excess Cut</span>
+                    }
+                  </div>
+                </td>
+                <td class="px-5 py-3.5 text-right">
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); openConfigModal(emp)"
+                    class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 text-xs font-bold transition cursor-pointer"
+                  >
+                    Configure
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Configure Salary Structure Modal -->
+@if (selectedEmp(); as emp) {
+  <div (click)="closeModal()" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div (click)="$event.stopPropagation()" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">Configure Salary Structure</h2>
+          <p class="text-xs text-slate-500">{{ emp.name }} ({{ emp.employeeId }}) @if (emp.designation) { · {{ emp.designation }} }</p>
+        </div>
+        <button type="button" (click)="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 flex-1 min-h-0">
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Monthly Earnings Breakdown (BDT)</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Basic</label>
+              <input type="number" min="0" [(ngModel)]="formState.basic" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">House Rent</label>
+              <input type="number" min="0" [(ngModel)]="formState.houseRent" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Medical</label>
+              <input type="number" min="0" [(ngModel)]="formState.medical" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Transport</label>
+              <input type="number" min="0" [(ngModel)]="formState.transport" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Food</label>
+              <input type="number" min="0" [(ngModel)]="formState.food" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Other Allowance</label>
+              <input type="number" min="0" [(ngModel)]="formState.otherAllowance" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-rose-600 mb-1">Provident Fund Deduction (৳)</label>
+            <input type="number" min="0" [(ngModel)]="formState.providentFund" class="w-full border border-rose-200 bg-rose-50/40 rounded-xl px-3 py-2 text-sm outline-none focus:border-rose-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-rose-600 mb-1">Income Tax Deduction (৳)</label>
+            <input type="number" min="0" [(ngModel)]="formState.tax" class="w-full border border-rose-200 bg-rose-50/40 rounded-xl px-3 py-2 text-sm outline-none focus:border-rose-500" />
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100 pt-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Leave &amp; Attendance Target Rules</h3>
+          <div class="grid grid-cols-3 gap-3 mb-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Yearly Leave (Days)</label>
+              <input type="number" min="0" max="365" [(ngModel)]="formState.yearlyLeaveAllowance" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Target Hours / Mo</label>
+              <input type="number" min="0" max="744" [(ngModel)]="formState.monthlyTargetHours" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Late Threshold</label>
+              <input type="number" min="1" [(ngModel)]="formState.attendanceDeductionDays" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold outline-none focus:border-amber-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input type="checkbox" [(ngModel)]="formState.unusedLeaveEncashmentEnabled" class="accent-emerald-600" />
+              <span class="font-semibold text-slate-700">Pay Due Leave</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input type="checkbox" [(ngModel)]="formState.excessLeaveDeductionEnabled" class="accent-rose-600" />
+              <span class="font-semibold text-slate-700">Cut Excess Leave</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input type="checkbox" [(ngModel)]="formState.hourlyDeductionEnabled" class="accent-amber-600" />
+              <span class="font-semibold text-slate-700">Hourly Target Cut</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Calculation Examples -->
+        <div class="p-4 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-2 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div><span class="text-slate-500 block">Gross Salary</span><strong class="text-slate-900">৳{{ modalGross.toLocaleString('en-US') }}</strong></div>
+            <div><span class="text-slate-500 block">Net Base</span><strong class="text-emerald-700">৳{{ modalNetBase.toLocaleString('en-US') }}</strong></div>
+            <div><span class="text-slate-500 block">Daily Rate</span><strong class="text-amber-800">৳{{ modalDailyRate.toLocaleString('en-US') }}/day</strong></div>
+            <div><span class="text-slate-500 block">Hourly Rate</span><strong class="text-rose-700">৳{{ modalHourlyRate.toLocaleString('en-US') }}/hr</strong></div>
+          </div>
+          <div class="text-[11px] text-slate-600 pt-2 border-t border-amber-200/60">
+            Example: <strong>10h shortfall</strong> = <span class="text-rose-700 font-bold">-৳{{ (modalHourlyRate * 10).toLocaleString('en-US', { maximumFractionDigits: 2 }) }}</span> ·
+            <strong>5 unused due leave days</strong> = <span class="text-emerald-700 font-bold">+৳{{ (modalDailyRate * 5).toLocaleString('en-US', { maximumFractionDigits: 2 }) }}</span> ·
+            <strong>2 excess leave days</strong> = <span class="text-rose-700 font-bold">-৳{{ (modalDailyRate * 2).toLocaleString('en-US', { maximumFractionDigits: 2 }) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-2">
+        <button type="button" (click)="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-100 cursor-pointer">
+          Cancel
+        </button>
+        <button type="button" (click)="saveStructure()" [disabled]="saving()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition disabled:opacity-50 cursor-pointer">
+          {{ saving() ? 'Saving...' : 'Save Structure' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -6,6 +6,7 @@ import {
   inject,
   OnDestroy,
 } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { catchError, finalize, tap, takeUntil } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
@@ -15,7 +16,7 @@ import { SalaryService, SalaryOverviewRecord } from '../../core/services/salary.
   selector: 'wfm-salary-reports',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [],
+  imports: [RouterLink, RouterLinkActive],
   templateUrl: './reports.component.html',
 })
 export class SalaryReportsComponent implements OnDestroy {

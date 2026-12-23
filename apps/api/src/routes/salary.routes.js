@@ -9,7 +9,9 @@ router.use(auth, rbac('admin', 'hr'));
 
 router.get('/overview', ctrl.overview);
 router.get('/reports', ctrl.reports);
+router.get('/structures', ctrl.structures);
 router.post('/recalculate', ctrl.recalculate);
+router.post('/encashment/:id', ctrl.toggleEncashment);
 router.post('/pay/:id', ctrl.pay);
 router.get('/deductions', ctrl.deductions);
 

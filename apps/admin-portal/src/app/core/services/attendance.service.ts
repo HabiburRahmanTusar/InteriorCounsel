@@ -52,6 +52,11 @@ export class AttendanceService {
     return this.http.get<DailyAttendanceRow[]>(`${this.baseUrl}/daily`, { params });
   }
 
+  getMonthlyHours(month: string): Observable<any[]> {
+    const params = new HttpParams().set('month', month);
+    return this.http.get<any[]>(`${this.baseUrl}/monthly-hours`, { params });
+  }
+
   recordManual(payload: any): Observable<any> {
     return this.http.post<any>(`${this.baseUrl}/manual`, payload);
   }

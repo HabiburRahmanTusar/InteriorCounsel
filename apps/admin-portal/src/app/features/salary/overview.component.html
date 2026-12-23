@@ -1,32 +1,47 @@
 <div class="space-y-6">
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-    <div class="space-y-1">
-      <h1 class="text-2xl font-bold text-slate-900 dark:text-white dark:text-white tracking-tight">Salary Overview</h1>
-      <p class="text-sm text-slate-500">Monitor employee payroll drafts and process payouts</p>
-    </div>
-    <div class="flex items-center gap-2.5">
+  <!-- Payroll Navigation Tabs -->
+  <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+    <a routerLink="/salary/overview" routerLinkActive="bg-amber-500 text-slate-950 font-bold"
+      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+      Payroll Overview
+    </a>
+    <a routerLink="/salary/structures" routerLinkActive="bg-amber-500 text-slate-950 font-bold"
+      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+      Salary Structures
+    </a>
+    <a routerLink="/salary/deductions" routerLinkActive="bg-amber-500 text-slate-950 font-bold"
+      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+      Deduction History
+    </a>
+    <a routerLink="/salary/reports" routerLinkActive="bg-amber-500 text-slate-950 font-bold"
+      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+      Salary Reports
+    </a>
+  </div>
 
-      <button
-        (click)="exportExcel()"
-        type="button"
-        title="Download Excel Spreadsheet (.xlsx)"
-        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 transition shadow-sm"
-      >
-        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
+  <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+    <div class="space-y-1">
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Salary Overview</h1>
+      <p class="text-sm text-slate-500">Itemized payroll with hourly target cuts, excess leave deductions, and due-leave encashment.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs font-bold text-emerald-800 cursor-pointer">
+        <input
+          type="checkbox"
+          [checked]="includeLeaveEncashment()"
+          (change)="includeLeaveEncashment.set($any($event.target).checked)"
+          class="accent-emerald-600"
+        />
+        <span>Include Due Leave Encashment</span>
+      </label>
+
+      <button (click)="exportExcel()" type="button"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 transition cursor-pointer">
         <span>Excel</span>
       </button>
 
-      <button
-        (click)="exportPdf()"
-        type="button"
-        title="Download Official PDF (.pdf)"
-        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-rose-600/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 transition shadow-sm"
-      >
-        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-        </svg>
+      <button (click)="exportPdf()" type="button"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-rose-600/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition cursor-pointer">
         <span>PDF</span>
       </button>
 
@@ -34,132 +49,44 @@
         type="month"
         [value]="selectedMonth()"
         (change)="onMonthChange($event)"
-        class="border border-slate-200 bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2 text-sm outline-none transition-all cursor-pointer font-medium"
+        class="border border-slate-200 bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2 text-sm outline-none cursor-pointer font-medium"
       />
       <button
         (click)="recalculate()"
         [disabled]="recalculating() || loading()"
-        class="btn btn-primary"
+        class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition disabled:opacity-50 cursor-pointer"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-4 w-4"
-          [class.animate-spin]="recalculating()"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89M9 11l3 3L22 4"
-          />
-        </svg>
-        <span>{{ recalculating() ? 'Recalculating...' : 'Recalculate' }}</span>
+        {{ recalculating() ? 'Recalculating...' : 'Recalculate' }}
       </button>
     </div>
   </div>
 
   <!-- Overview Stats Cards -->
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-    <div
-      class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex items-center gap-4"
-    >
-      <div
-        class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-6 w-6"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 8c-1.657 0-3 .8-3 1.8 0 .9 1.343 1.2 3 1.5s3 .6 3 1.5c0 .9-1.343 1.8-3 1.8m0-5.4v-1.8m0 5.4v1.8M3 12a9 9 0 1118 0 9 9 0 01-18 0z"
-          />
-        </svg>
-      </div>
-      <div>
-        <p class="text-sm font-semibold text-slate-500 mb-1">Total Payout</p>
-        <span class="text-2xl font-bold text-slate-900 dark:text-white"
-          >৳{{
-            totalPayout().toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })
-          }}</span
-        >
-      </div>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Net Payout</p>
+      <span class="text-2xl font-bold text-slate-900 dark:text-white mt-1 block">
+        ৳{{ totalPayout().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+      </span>
     </div>
 
-    <div
-      class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex items-center gap-4"
-    >
-      <div
-        class="w-12 h-12 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shrink-0"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-6 w-6"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-      </div>
-      <div>
-        <p class="text-sm font-semibold text-slate-500 mb-1">Total Deductions</p>
-        <span class="text-2xl font-bold text-slate-900 dark:text-white"
-          >৳{{
-            totalDeductions().toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })
-          }}</span
-        >
-      </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-rose-500">Total Deductions</p>
+      <span class="text-2xl font-bold text-rose-700 mt-1 block">
+        -৳{{ totalDeductions().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+      </span>
     </div>
 
-    <div
-      class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex items-center gap-4"
-    >
-      <div
-        class="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shrink-0"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-6 w-6"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-      </div>
-      <div>
-        <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-          >Paid Slips</span
-        >
-        <span class="text-2xl font-bold text-slate-900 dark:text-white"
-          >{{ paidCount() }} / {{ salaryRecords().length }}</span
-        >
-      </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Due Leave Encashment</p>
+      <span class="text-2xl font-bold text-emerald-700 mt-1 block">
+        +৳{{ totalEncashment().toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+      </span>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Paid Slips</p>
+      <span class="text-2xl font-bold text-slate-900 dark:text-white mt-1 block">{{ paidCount() }} / {{ salaryRecords().length }}</span>
     </div>
   </div>
 
@@ -169,146 +96,92 @@
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="bg-slate-100/90 dark:bg-slate-800/95 border-b border-slate-200 dark:border-slate-700">
-            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-              Employee ID
-            </th>
-            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-              Name
-            </th>
-            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-              Base Salary
-            </th>
-            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-              Attendance Stats
-            </th>
-            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-              Deductions
-            </th>
-            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-              Encashment
-            </th>
-            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-              Payable Salary
-            </th>
-            <th class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4">
-              Status
-            </th>
-            <th
-              class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider px-6 py-4 text-right"
-            >
-              Actions
-            </th>
+            <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Employee</th>
+            <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Gross Salary</th>
+            <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Monthly Hours</th>
+            <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Deductions</th>
+            <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Due Leave Pay</th>
+            <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Net Payable</th>
+            <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4">Status</th>
+            <th class="text-xs font-bold text-slate-700 uppercase tracking-wider px-5 py-4 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-slate-100">
           @if (loading()) {
             <tr>
-              <td colspan="8" class="px-6 py-12 text-center text-slate-400">
-                <span class="text-sm font-medium">Loading payroll drafts...</span>
-              </td>
+              <td colspan="8" class="px-6 py-12 text-center text-slate-400 text-sm">Loading payroll drafts...</td>
             </tr>
           } @else if (salaryRecords().length === 0) {
             <tr>
-              <td colspan="8" class="px-6 py-12 text-center text-slate-400">
-                <div class="flex flex-col items-center gap-2">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="h-8 w-8 text-slate-300"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 8c-1.657 0-3 .8-3 1.8 0 .9 1.343 1.2 3 1.5s3 .6 3 1.5c0 .9-1.343 1.8-3 1.8m0-5.4v-1.8m0 5.4v1.8M3 12a9 9 0 1118 0 9 9 0 01-18 0z"
-                    />
-                  </svg>
-                  <span class="text-sm font-medium"
-                    >No salary records generated for this month</span
-                  >
-                </div>
-              </td>
+              <td colspan="8" class="px-6 py-12 text-center text-slate-400 text-sm">No salary records generated for this month</td>
             </tr>
           } @else {
             @for (record of salaryRecords(); track record._id) {
-              <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
-                <td class="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
-                  {{ record.employeeId.employeeId }}
+              <tr (click)="openDetailsModal(record)" class="cursor-pointer hover:bg-amber-50/40 transition-colors">
+                <td class="px-5 py-4">
+                  <div class="text-sm font-bold text-slate-900">{{ record.employeeId?.name }}</div>
+                  <div class="text-xs text-slate-500">{{ record.employeeId?.employeeId }} @if (record.employeeId?.designation) { · {{ record.employeeId?.designation }} }</div>
                 </td>
-                <td class="px-6 py-4 text-sm text-slate-700 font-semibold">
-                  {{ record.employeeId.name }}
-                </td>
-                <td class="px-6 py-4 text-sm text-slate-700">
+                <td class="px-5 py-4 text-sm font-semibold text-slate-800">
                   ৳{{ record.baseSalary.toLocaleString('en-US') }}
                 </td>
-                <td class="px-6 py-4">
-                  <div class="flex flex-col gap-1.5">
-                    <span class="text-xs text-slate-600 flex items-center justify-between w-32"
-                      ><span>Total:</span>
-                      <strong class="text-slate-900 dark:text-white">{{ record.workingDays }}</strong></span
-                    >
-                    <span class="text-xs text-emerald-600 flex items-center justify-between w-32"
-                      ><span>Attended:</span>
-                      <strong class="text-emerald-700">{{ record.attendedDays }}</strong></span
-                    >
-                    <span class="text-xs text-amber-600 dark:text-amber-400 flex items-center justify-between w-32"
-                      ><span>Approved Leave:</span>
-                      <strong class="text-indigo-700">{{
-                        record.approvedLeaveDays || 0
-                      }}</strong></span
-                    >
-                    <span class="text-xs text-amber-600 flex items-center justify-between w-32"
-                      ><span>Late:</span>
-                      <strong class="text-amber-700">{{ record.lateDays }}</strong></span
-                    >
+                <td class="px-5 py-4 text-xs">
+                  <div class="font-bold text-slate-800">
+                    {{ record.effectiveHours ?? record.workedHours ?? 0 }} / {{ record.monthlyTargetHours ?? 208 }}h
                   </div>
+                  @if ((record.shortfallHours || 0) > 0) {
+                    <span class="text-rose-600 font-semibold">-{{ record.shortfallHours }}h short</span>
+                  } @else {
+                    <span class="text-emerald-600 font-semibold">Target met</span>
+                  }
                 </td>
-                <td class="px-6 py-4 text-sm font-medium">
-                  @if (record.deductedDays > 0) {
-                    <span class="text-rose-600">
-                      -৳{{ record.deductionAmount.toLocaleString('en-US') }}
-                      <span class="block text-xs font-normal text-rose-400 mt-0.5">
-                        ({{ record.deductedDays }} late)
-                      </span>
-                    </span>
+                <td class="px-5 py-4 text-xs space-y-0.5">
+                  @if (record.deductionAmount > 0) {
+                    <div class="font-bold text-rose-600">-৳{{ record.deductionAmount.toLocaleString('en-US') }}</div>
+                    @if ((record.hourlyDeductionAmount || 0) > 0) {
+                      <div class="text-rose-400">Hr: -৳{{ record.hourlyDeductionAmount?.toLocaleString('en-US') }}</div>
+                    }
+                    @if ((record.excessLeaveDeductionAmount || 0) > 0) {
+                      <div class="text-rose-400">Leave: -৳{{ record.excessLeaveDeductionAmount?.toLocaleString('en-US') }}</div>
+                    }
+                    @if ((record.lateDeductionAmount || 0) > 0) {
+                      <div class="text-rose-400">Late: -৳{{ record.lateDeductionAmount?.toLocaleString('en-US') }}</div>
+                    }
+                    @if ((record.fixedDeductionAmount || 0) > 0) {
+                      <div class="text-slate-400">PF/Tax: -৳{{ record.fixedDeductionAmount?.toLocaleString('en-US') }}</div>
+                    }
                   } @else {
                     <span class="text-slate-400">—</span>
                   }
                 </td>
-                <td class="px-6 py-4 text-sm font-medium">
+                <td class="px-5 py-4 text-xs">
                   @if (record.leaveEncashmentAmount > 0) {
-                    <span class="text-emerald-600">
-                      +৳{{ record.leaveEncashmentAmount.toLocaleString('en-US') }}
-                    </span>
+                    <div class="font-bold text-emerald-700">+৳{{ record.leaveEncashmentAmount.toLocaleString('en-US') }}</div>
+                    <div class="text-emerald-500">{{ record.leaveEncashmentDays ?? 0 }}d paid</div>
                   } @else {
-                    <span class="text-slate-400">—</span>
+                    <span class="text-slate-400">{{ record.dueLeaveDays ?? 0 }}d due</span>
                   }
                 </td>
-                <td class="px-6 py-4 text-sm font-bold text-amber-600 dark:text-amber-400">
+                <td class="px-5 py-4 text-sm font-bold text-amber-700">
                   ৳{{ record.finalPayableSalary.toLocaleString('en-US') }}
                 </td>
-                <td class="px-6 py-4 text-sm">
+                <td class="px-5 py-4">
                   <span
-                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border"
-                    [class]="
-                      record.status === 'Paid'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                        : 'bg-amber-50 text-amber-700 border-amber-100'
-                    "
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border"
+                    [class]="record.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'"
                   >
                     {{ record.status }}
                   </span>
                 </td>
-                <td class="px-6 py-4 text-right text-sm">
+                <td class="px-5 py-4 text-right text-sm">
                   @if (record.status === 'Draft') {
                     <button
-                      (click)="markPaid(record)"
+                      type="button"
+                      (click)="$event.stopPropagation(); markPaid(record)"
                       [disabled]="payingId() === record._id"
-                      class="btn-link-outline btn-link-outline-emerald"
+                      class="btn-link-outline btn-link-outline-emerald cursor-pointer"
                     >
-                      {{ payingId() === record._id ? 'Processing...' : 'Mark as Paid' }}
+                      {{ payingId() === record._id ? 'Processing...' : 'Mark Paid' }}
                     </button>
                   } @else {
                     <span class="text-xs text-slate-400 font-medium">Locked</span>
@@ -322,3 +195,115 @@
     </div>
   </div>
 </div>
+
+<!-- Employee Payslip Breakdown Modal -->
+@if (detailRecord(); as dr) {
+  <div (click)="closeDetailsModal()" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div (click)="$event.stopPropagation()" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Payslip Breakdown — {{ dr.month }}</h2>
+          <p class="text-xs text-slate-500">{{ dr.employeeId?.name }} ({{ dr.employeeId?.employeeId }})</p>
+        </div>
+        <button type="button" (click)="closeDetailsModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 text-xs flex-1 min-h-0">
+        <!-- Earnings Breakdown -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Earnings Breakdown (Salary Structure)</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div>Basic: <strong>৳{{ (dr.salaryStructure?.basic ?? dr.baseSalary).toLocaleString('en-US') }}</strong></div>
+            <div>House Rent: <strong>৳{{ (dr.salaryStructure?.houseRent ?? 0).toLocaleString('en-US') }}</strong></div>
+            <div>Medical: <strong>৳{{ (dr.salaryStructure?.medical ?? 0).toLocaleString('en-US') }}</strong></div>
+            <div>Transport: <strong>৳{{ (dr.salaryStructure?.transport ?? 0).toLocaleString('en-US') }}</strong></div>
+            <div>Food: <strong>৳{{ (dr.salaryStructure?.food ?? 0).toLocaleString('en-US') }}</strong></div>
+            <div>Other: <strong>৳{{ (dr.salaryStructure?.otherAllowance ?? 0).toLocaleString('en-US') }}</strong></div>
+          </div>
+          <div class="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold text-slate-900">
+            <span>Gross Salary</span>
+            <span>৳{{ dr.baseSalary.toLocaleString('en-US') }}</span>
+          </div>
+        </div>
+
+        <!-- Monthly Target Hours Breakdown -->
+        <div class="p-4 rounded-xl bg-amber-50/50 border border-amber-200/80 space-y-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Monthly Target Hours &amp; Hourly Cut</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div>Target: <strong>{{ dr.monthlyTargetHours ?? 208 }}h</strong></div>
+            <div>Worked: <strong>{{ dr.workedHours ?? 0 }}h</strong></div>
+            <div>Paid Leave Credit: <strong>{{ dr.paidLeaveCreditedHours ?? 0 }}h</strong></div>
+            <div>Effective Hrs: <strong>{{ dr.effectiveHours ?? 0 }}h</strong></div>
+            <div>Shortfall: <strong class="text-rose-700">{{ dr.shortfallHours ?? 0 }}h</strong></div>
+            <div>Hourly Rate: <strong>৳{{ (dr.hourlyRate ?? 0).toLocaleString('en-US') }}/hr</strong></div>
+          </div>
+          <div class="pt-2 border-t border-amber-200/60 flex justify-between font-bold text-rose-700">
+            <span>Hourly Shortfall Deduction</span>
+            <span>-৳{{ (dr.hourlyDeductionAmount ?? 0).toLocaleString('en-US') }}</span>
+          </div>
+        </div>
+
+        <!-- Leave Settlement Breakdown -->
+        <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Yearly Leave Settlement</span>
+            @if (dr.status === 'Draft' && (dr.dueLeaveDays || 0) > 0) {
+              <button
+                type="button"
+                [disabled]="togglingEncashId() === dr._id"
+                (click)="toggleRecordEncashment(dr, !dr.encashmentIncluded)"
+                class="px-2.5 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer"
+                [class]="dr.encashmentIncluded ? 'bg-rose-100 text-rose-700 hover:bg-rose-200' : 'bg-emerald-600 text-white hover:bg-emerald-700'"
+              >
+                {{ dr.encashmentIncluded ? 'Exclude Encashment' : 'Include Due Leave Payout' }}
+              </button>
+            }
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>Yearly Quota: <strong>{{ dr.yearlyLeaveAllowance ?? 20 }}d</strong></div>
+            <div>Used (YTD): <strong>{{ dr.yearlyLeaveUsed ?? 0 }}d</strong></div>
+            <div>Due Unused: <strong class="text-emerald-700">{{ dr.dueLeaveDays ?? 0 }}d</strong></div>
+            <div>Excess (Mo): <strong class="text-rose-700">{{ dr.excessLeaveDays ?? 0 }}d</strong></div>
+          </div>
+          <div class="pt-2 border-t border-emerald-200/60 flex justify-between">
+            <span class="text-rose-700 font-semibold">Excess Leave Cut: <strong>-৳{{ (dr.excessLeaveDeductionAmount ?? 0).toLocaleString('en-US') }}</strong></span>
+            <span class="text-emerald-700 font-semibold">Due Leave Pay: <strong>+৳{{ (dr.leaveEncashmentAmount ?? 0).toLocaleString('en-US') }}</strong></span>
+          </div>
+        </div>
+
+        <!-- Summary Totals -->
+        <div class="p-4 rounded-xl bg-slate-900 text-white space-y-1.5">
+          <div class="flex justify-between text-slate-300">
+            <span>Fixed Deductions (PF/Tax) + Late ({{ dr.deductedDays }}d)</span>
+            <span>-৳{{ ((dr.fixedDeductionAmount ?? 0) + (dr.lateDeductionAmount ?? 0)).toLocaleString('en-US') }}</span>
+          </div>
+          <div class="flex justify-between text-slate-300">
+            <span>Total Deductions</span>
+            <span class="text-rose-300">-৳{{ dr.deductionAmount.toLocaleString('en-US') }}</span>
+          </div>
+          <div class="flex justify-between text-slate-300">
+            <span>Total Encashment</span>
+            <span class="text-emerald-300">+৳{{ dr.leaveEncashmentAmount.toLocaleString('en-US') }}</span>
+          </div>
+          <div class="pt-2 border-t border-slate-700 flex justify-between text-base font-bold text-amber-400">
+            <span>Final Net Payable Salary</span>
+            <span>৳{{ dr.finalPayableSalary.toLocaleString('en-US') }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        @if (dr.status === 'Draft') {
+          <button type="button" (click)="markPaid(dr)" [disabled]="payingId() === dr._id"
+            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50">
+            {{ payingId() === dr._id ? 'Processing...' : 'Mark as Paid' }}
+          </button>
+        }
+        <button type="button" (click)="closeDetailsModal()"
+          class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold cursor-pointer">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+}

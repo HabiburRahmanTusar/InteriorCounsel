@@ -10,6 +10,7 @@ router.use(auth);
 router.get('/requests', ctrl.getRequests);
 router.post('/requests', rbac('admin', 'hr'), ctrl.createRequest); // Admins can create on behalf of employees for now
 router.put('/requests/:id/status', ctrl.updateRequestStatus);
+router.delete('/requests/:id', rbac('admin', 'hr'), ctrl.deleteRequest);
 
 router.get('/balances', rbac('admin', 'hr'), ctrl.getBalances);
 router.put('/balances/allocation', rbac('admin', 'hr'), ctrl.updateAllocation);

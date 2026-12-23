@@ -1,9 +1,10 @@
-import { Component, ChangeDetectionStrategy, signal, inject, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, computed, inject, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
-import { catchError, finalize, of, switchMap, tap } from 'rxjs';
+import { catchError, finalize, of, tap } from 'rxjs';
+import { ToastrService } from 'ngx-toastr';
 
 import { EmployeeService } from '../../core/services/employee.service';
 import { ShiftService } from '../../core/services/shift.service';
@@ -27,6 +28,7 @@ export class EmployeeFormComponent implements OnDestroy {
   private shiftService = inject(ShiftService);
   private adminPolicyService = inject(AdminPolicyService);
   private approvalWorkflowService = inject(ApprovalWorkflowService);
+  private toastr = inject(ToastrService);
   private destroy$ = new Subject<void>();
 
   readonly loading = signal(true);
@@ -35,10 +37,18 @@ export class EmployeeFormComponent implements OnDestroy {
   readonly shifts = signal<Shift[]>([]);
   readonly employeeTypesLoading = signal(true);
   readonly employeeTypes = signal<EmployeeType[]>([]);
+  readonly managers = signal<any[]>([]);
   readonly isEdit = signal(false);
   readonly employeeId = signal<string | null>(null);
   readonly roles = signal<string[]>([]);
   readonly mobileErrorMsg = MOBILE_ERROR_MESSAGE;
+
+  // Live computed salary summary signals updated on form changes
+  readonly liveGrossSalary = signal(0);
+  readonly liveFixedDeductions = signal(0);
+  readonly liveDailyRate = signal(0);
+  readonly liveHourlyRate = signal(0);
+  readonly liveNetBase = computed(() => Math.max(0, this.liveGrossSalary() - this.liveFixedDeductions()));
 
   capitalize(val: string): string {
     if (!val) return '';
@@ -51,14 +61,32 @@ export class EmployeeFormComponent implements OnDestroy {
     email: ['', [Validators.required, Validators.email]],
     phone: ['', [bdMobileValidator(false)]],
     designation: [''],
+    department: [''],
     salary: [0],
     role: ['employee'],
     customRole: [''],
     shiftId: [''],
     employeeType: [''],
+    reportsTo: [''],
     status: ['active'],
     joiningDate: [''],
     resignationDate: [''],
+    // Per-employee Salary Structure
+    salaryBasic: [0],
+    salaryHouseRent: [0],
+    salaryMedical: [0],
+    salaryTransport: [0],
+    salaryFood: [0],
+    salaryOtherAllowance: [0],
+    salaryProvidentFund: [0],
+    salaryTax: [0],
+    // Per-employee dynamic HR rules
+    yearlyLeaveAllowance: [20],
+    monthlyTargetHours: [208],
+    attendanceDeductionDays: [3],
+    hourlyDeductionEnabled: [true],
+    unusedLeaveEncashmentEnabled: [true],
+    excessLeaveDeductionEnabled: [true],
   });
 
   constructor() {
@@ -67,6 +95,11 @@ export class EmployeeFormComponent implements OnDestroy {
       this.employeeId.set(id);
       this.isEdit.set(true);
     }
+
+    this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
+      this.recomputeSummary();
+    });
+
     this.loadLookups();
     this.loadEmployee();
   }
@@ -74,6 +107,43 @@ export class EmployeeFormComponent implements OnDestroy {
   ngOnDestroy() {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  recomputeSummary() {
+    const v = this.form.getRawValue();
+    const earnings =
+      (Number(v.salaryBasic) || 0) +
+      (Number(v.salaryHouseRent) || 0) +
+      (Number(v.salaryMedical) || 0) +
+      (Number(v.salaryTransport) || 0) +
+      (Number(v.salaryFood) || 0) +
+      (Number(v.salaryOtherAllowance) || 0);
+    const gross = earnings > 0 ? earnings : Number(v.salary) || 0;
+    const fixedDed = (Number(v.salaryProvidentFund) || 0) + (Number(v.salaryTax) || 0);
+    const targetHrs = Number(v.monthlyTargetHours) || 208;
+
+    this.liveGrossSalary.set(gross);
+    this.liveFixedDeductions.set(fixedDed);
+    this.liveDailyRate.set(Number((gross / 30).toFixed(2)));
+    this.liveHourlyRate.set(targetHrs > 0 ? Number((gross / targetHrs).toFixed(2)) : 0);
+
+    if (earnings > 0 && Number(v.salary) !== earnings) {
+      this.form.controls.salary.setValue(earnings, { emitEvent: false });
+    }
+  }
+
+  onDirectSalaryInput() {
+    const v = this.form.getRawValue();
+    const otherEarnings =
+      (Number(v.salaryHouseRent) || 0) +
+      (Number(v.salaryMedical) || 0) +
+      (Number(v.salaryTransport) || 0) +
+      (Number(v.salaryFood) || 0) +
+      (Number(v.salaryOtherAllowance) || 0);
+    if (otherEarnings === 0) {
+      this.form.controls.salaryBasic.setValue(Number(v.salary) || 0, { emitEvent: false });
+    }
+    this.recomputeSummary();
   }
 
   loadLookups() {
@@ -97,6 +167,18 @@ export class EmployeeFormComponent implements OnDestroy {
       )
       .subscribe();
 
+    this.employeeService
+      .list({ limit: 500 })
+      .pipe(
+        tap((res) => {
+          const currentId = this.employeeId();
+          this.managers.set((res.data || []).filter((e: any) => (e._id || e.id) !== currentId));
+        }),
+        catchError(() => of(null)),
+        takeUntil(this.destroy$),
+      )
+      .subscribe();
+
     this.approvalWorkflowService
       .getRoles()
       .pipe(
@@ -111,6 +193,7 @@ export class EmployeeFormComponent implements OnDestroy {
     const id = this.employeeId();
     if (!id) {
       this.loading.set(false);
+      this.recomputeSummary();
       return;
     }
     this.employeeService
@@ -118,24 +201,44 @@ export class EmployeeFormComponent implements OnDestroy {
       .pipe(
         tap((emp) => {
           const isStandard = ['employee', 'manager', 'hr', 'admin'].includes(emp.role?.toLowerCase());
+          const s = emp.salaryStructure;
+          const gross = emp.salary ?? s?.grossSalary ?? 0;
           this.form.patchValue({
             employeeId: emp.employeeId,
             name: emp.name,
             email: emp.email,
             phone: emp.phone || '',
             designation: emp.designation || '',
-            salary: emp.salary ?? 0,
+            department: emp.department || '',
+            salary: gross,
             role: isStandard ? emp.role : 'custom',
             customRole: isStandard ? '' : emp.role,
             shiftId: (emp.shiftId as any)?._id || emp.shiftId || '',
             employeeType: (emp.employeeType as any)?._id || emp.employeeType || '',
+            reportsTo: (emp.reportsTo as any)?._id || emp.reportsTo || '',
             status: emp.status,
             joiningDate: emp.joiningDate ? emp.joiningDate.split('T')[0] : '',
             resignationDate: emp.resignationDate ? emp.resignationDate.split('T')[0] : '',
+            salaryBasic: s?.basic ?? gross,
+            salaryHouseRent: s?.houseRent ?? 0,
+            salaryMedical: s?.medical ?? 0,
+            salaryTransport: s?.transport ?? 0,
+            salaryFood: s?.food ?? 0,
+            salaryOtherAllowance: s?.otherAllowance ?? 0,
+            salaryProvidentFund: s?.providentFund ?? 0,
+            salaryTax: s?.tax ?? 0,
+            yearlyLeaveAllowance: emp.yearlyLeaveAllowance ?? 20,
+            monthlyTargetHours: emp.monthlyTargetHours ?? 208,
+            attendanceDeductionDays: emp.attendanceDeductionDays ?? 3,
+            hourlyDeductionEnabled: emp.hourlyDeductionEnabled !== false,
+            unusedLeaveEncashmentEnabled: emp.unusedLeaveEncashmentEnabled !== false,
+            excessLeaveDeductionEnabled: emp.excessLeaveDeductionEnabled !== false,
           });
+          this.recomputeSummary();
         }),
         catchError((err) => {
           console.error('Failed to load employee', err);
+          this.toastr.error('Failed to load employee details');
           return of(null);
         }),
         finalize(() => this.loading.set(false)),
@@ -147,20 +250,57 @@ export class EmployeeFormComponent implements OnDestroy {
   submit() {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.toastr.warning('Please complete all required employee fields');
       return;
     }
     this.saving.set(true);
     const raw = this.form.getRawValue();
-    const payload: any = { ...raw };
-    if (payload.role === 'custom') {
-      payload.role = (payload.customRole || '').toLowerCase().trim();
-    }
-    delete payload.customRole;
 
-    if (!payload.shiftId) payload.shiftId = null;
-    if (!payload.employeeType) payload.employeeType = null;
-    if (!payload.joiningDate) payload.joiningDate = null;
-    if (!payload.resignationDate) payload.resignationDate = null;
+    const basic = Number(raw.salaryBasic) || 0;
+    const houseRent = Number(raw.salaryHouseRent) || 0;
+    const medical = Number(raw.salaryMedical) || 0;
+    const transport = Number(raw.salaryTransport) || 0;
+    const food = Number(raw.salaryFood) || 0;
+    const otherAllowance = Number(raw.salaryOtherAllowance) || 0;
+    const providentFund = Number(raw.salaryProvidentFund) || 0;
+    const tax = Number(raw.salaryTax) || 0;
+    const earningsSum = basic + houseRent + medical + transport + food + otherAllowance;
+    const grossSalary = earningsSum > 0 ? earningsSum : Number(raw.salary) || 0;
+
+    const payload: any = {
+      employeeId: raw.employeeId,
+      name: raw.name,
+      email: raw.email,
+      phone: raw.phone,
+      designation: raw.designation,
+      department: raw.department,
+      salary: grossSalary,
+      salaryStructure: {
+        basic: earningsSum > 0 ? basic : grossSalary,
+        houseRent,
+        medical,
+        transport,
+        food,
+        otherAllowance,
+        providentFund,
+        tax,
+        grossSalary,
+      },
+      yearlyLeaveAllowance: Number(raw.yearlyLeaveAllowance) || 20,
+      monthlyTargetHours: Number(raw.monthlyTargetHours) || 208,
+      attendanceDeductionDays: Number(raw.attendanceDeductionDays) || 3,
+      hourlyDeductionEnabled: Boolean(raw.hourlyDeductionEnabled),
+      unusedLeaveEncashmentEnabled: Boolean(raw.unusedLeaveEncashmentEnabled),
+      excessLeaveDeductionEnabled: Boolean(raw.excessLeaveDeductionEnabled),
+      role: raw.role === 'custom' ? (raw.customRole || 'employee').toLowerCase().trim() : raw.role,
+      shiftId: raw.shiftId || null,
+      employeeType: raw.employeeType || null,
+      reportsTo: raw.reportsTo || null,
+      status: raw.status,
+      joiningDate: raw.joiningDate || null,
+      resignationDate: raw.resignationDate || null,
+    };
+
     if (!this.isEdit()) {
       delete payload.employeeId;
     }
@@ -171,9 +311,13 @@ export class EmployeeFormComponent implements OnDestroy {
 
     request$
       .pipe(
-        tap(() => this.router.navigate(['/employees'])),
+        tap(() => {
+          this.toastr.success(this.isEdit() ? 'Employee updated successfully' : 'Employee created successfully');
+          this.router.navigate(['/employees']);
+        }),
         catchError((err) => {
           console.error('Save failed', err);
+          this.toastr.error(err.error?.message || 'Failed to save employee');
           return of(null);
         }),
         finalize(() => this.saving.set(false)),

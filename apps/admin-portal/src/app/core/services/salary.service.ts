@@ -4,6 +4,37 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
+export interface SalaryStructureSnapshot {
+  basic: number;
+  houseRent: number;
+  medical: number;
+  transport: number;
+  food: number;
+  otherAllowance: number;
+  providentFund: number;
+  tax: number;
+  grossSalary: number;
+}
+
+export interface SalaryStructureEmployee {
+  _id: string;
+  employeeId: string;
+  name: string;
+  email: string;
+  designation?: string;
+  department?: string;
+  role?: string;
+  status?: string;
+  salary: number;
+  salaryStructure?: SalaryStructureSnapshot;
+  yearlyLeaveAllowance?: number;
+  monthlyTargetHours?: number;
+  hourlyDeductionEnabled?: boolean;
+  unusedLeaveEncashmentEnabled?: boolean;
+  excessLeaveDeductionEnabled?: boolean;
+  attendanceDeductionDays?: number;
+}
+
 export interface SalaryOverviewRecord {
   _id: string;
   employeeId: {
@@ -11,8 +42,15 @@ export interface SalaryOverviewRecord {
     employeeId: string;
     name: string;
     designation?: string;
+    department?: string;
     email: string;
     salary: number;
+    salaryStructure?: SalaryStructureSnapshot;
+    yearlyLeaveAllowance?: number;
+    monthlyTargetHours?: number;
+    hourlyDeductionEnabled?: boolean;
+    unusedLeaveEncashmentEnabled?: boolean;
+    excessLeaveDeductionEnabled?: boolean;
   };
   month: string;
   workingDays: number;
@@ -22,6 +60,23 @@ export interface SalaryOverviewRecord {
   approvedLeaveDays: number;
   baseSalary: number;
   dailySalary: number;
+  salaryStructure?: SalaryStructureSnapshot;
+  monthlyTargetHours?: number;
+  workedHours?: number;
+  paidLeaveCreditedHours?: number;
+  effectiveHours?: number;
+  shortfallHours?: number;
+  hourlyRate?: number;
+  hourlyDeductionAmount?: number;
+  yearlyLeaveAllowance?: number;
+  yearlyLeaveUsed?: number;
+  dueLeaveDays?: number;
+  excessLeaveDays?: number;
+  excessLeaveDeductionAmount?: number;
+  lateDeductionAmount?: number;
+  fixedDeductionAmount?: number;
+  leaveEncashmentDays?: number;
+  encashmentIncluded?: boolean;
   deductionAmount: number;
   leaveEncashmentAmount: number;
   finalPayableSalary: number;
@@ -37,8 +92,10 @@ export interface DeductionLogRecord {
     name: string;
     designation?: string;
   };
+  category?: 'late' | 'hourly_shortfall' | 'excess_leave';
   triggerReason: string;
   deductedDays: number;
+  shortfallHours?: number;
   deductedAmount: number;
   linkedAttendance: Array<{
     _id: string;
@@ -67,8 +124,20 @@ export class SalaryService {
     return this.http.get<SalaryOverviewRecord[]>(`${this.baseUrl}/reports`, { params });
   }
 
-  recalculate(month: string): Observable<SalaryOverviewRecord[]> {
-    return this.http.post<SalaryOverviewRecord[]>(`${this.baseUrl}/recalculate`, { month });
+  getSalaryStructures(): Observable<SalaryStructureEmployee[]> {
+    return this.http.get<SalaryStructureEmployee[]>(`${this.baseUrl}/structures`);
+  }
+
+  recalculate(month: string, includeLeaveEncashment?: boolean): Observable<SalaryOverviewRecord[]> {
+    const body: any = { month };
+    if (includeLeaveEncashment !== undefined) {
+      body.includeLeaveEncashment = includeLeaveEncashment;
+    }
+    return this.http.post<SalaryOverviewRecord[]>(`${this.baseUrl}/recalculate`, body);
+  }
+
+  toggleEncashment(id: string, include: boolean): Observable<SalaryOverviewRecord> {
+    return this.http.post<SalaryOverviewRecord>(`${this.baseUrl}/encashment/${id}`, { include });
   }
 
   pay(id: string): Observable<SalaryOverviewRecord> {

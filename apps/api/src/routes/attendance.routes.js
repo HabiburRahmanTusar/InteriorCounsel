@@ -18,6 +18,7 @@ router.post('/check-in', validate(schemas.checkIn), ctrl.checkIn);
 router.post('/check-out', validate(schemas.checkOut), ctrl.checkOut);
 router.get('/history', validate(schemas.history, 'query'), ctrl.history);
 router.get('/daily', rbac('admin', 'hr', 'manager'), validate(schemas.daily, 'query'), ctrl.daily);
+router.get('/monthly-hours', rbac('admin', 'hr', 'manager'), ctrl.monthlyHours);
 
 // Odoo daily attendance actions & salary deduction calculations
 router.post('/roster/today', rbac('admin', 'hr'), ctrl.generateTodayRoster);

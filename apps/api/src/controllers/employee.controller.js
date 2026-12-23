@@ -70,3 +70,12 @@ exports.assignShift = async (req, res, next) => {
     return next(err);
   }
 };
+
+exports.updateSalaryStructure = async (req, res, next) => {
+  try {
+    const data = await employeeService.updateSalaryStructure(req.params.id, req.body);
+    return apiResponse.ok(res, data, 'Salary structure updated successfully');
+  } catch (err) {
+    return next(err);
+  }
+};

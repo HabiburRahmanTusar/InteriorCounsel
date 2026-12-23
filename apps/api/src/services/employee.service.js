@@ -5,6 +5,9 @@ const LeaveBalance = require('../models/LeaveBalance');
 const LeaveRequest = require('../models/LeaveRequest');
 const SalaryRecord = require('../models/SalaryRecord');
 const RefreshToken = require('../models/RefreshToken');
+const leavePolicyService = require('./leavePolicy.service');
+const automationService = require('./automation.service');
+const { dayjs } = require('../utils/time');
 
 exports.list = async function list({ page, limit, search, status }) {
   const query = {};
@@ -23,6 +26,7 @@ exports.list = async function list({ page, limit, search, status }) {
     .limit(limit)
     .populate('shiftId')
     .populate('employeeType')
+    .populate('reportsTo', 'name employeeId designation role')
     .sort({ createdAt: -1 });
 
   return {
@@ -32,7 +36,10 @@ exports.list = async function list({ page, limit, search, status }) {
 };
 
 exports.getById = async function getById(id) {
-  const user = await User.findById(id).populate('shiftId').populate('employeeType');
+  const user = await User.findById(id)
+    .populate('shiftId')
+    .populate('employeeType')
+    .populate('reportsTo', 'name employeeId designation role');
   if (!user) {
     const error = new Error('User not found');
     error.status = 404;
@@ -77,6 +84,7 @@ exports.create = async function create(payload) {
   }
 
   const user = await User.create(payload);
+  leavePolicyService.syncEmployeeBalance(user._id, new Date().getFullYear()).catch(() => {});
   return user.toSafeJSON();
 };
 
@@ -145,5 +153,65 @@ exports.assignShift = async function assignShift(id, shiftId) {
   }
   user.shiftId = shiftId;
   await user.save();
+  return user.toSafeJSON();
+};
+
+exports.updateSalaryStructure = async function updateSalaryStructure(id, payload) {
+  const user = await User.findById(id);
+  if (!user) {
+    const error = new Error('User not found');
+    error.status = 404;
+    throw error;
+  }
+
+  if (payload.salaryStructure) {
+    const s = payload.salaryStructure;
+    const basic = Number(s.basic) || 0;
+    const houseRent = Number(s.houseRent) || 0;
+    const medical = Number(s.medical) || 0;
+    const transport = Number(s.transport) || 0;
+    const food = Number(s.food) || 0;
+    const otherAllowance = Number(s.otherAllowance) || 0;
+    const providentFund = Number(s.providentFund) || 0;
+    const tax = Number(s.tax) || 0;
+    const grossSalary = basic + houseRent + medical + transport + food + otherAllowance;
+    user.salaryStructure = {
+      basic,
+      houseRent,
+      medical,
+      transport,
+      food,
+      otherAllowance,
+      providentFund,
+      tax,
+      grossSalary,
+    };
+    user.salary = grossSalary;
+  }
+
+  if (payload.yearlyLeaveAllowance !== undefined) {
+    user.yearlyLeaveAllowance = Number(payload.yearlyLeaveAllowance);
+  }
+  if (payload.monthlyTargetHours !== undefined) {
+    user.monthlyTargetHours = Number(payload.monthlyTargetHours);
+  }
+  if (payload.hourlyDeductionEnabled !== undefined) {
+    user.hourlyDeductionEnabled = Boolean(payload.hourlyDeductionEnabled);
+  }
+  if (payload.unusedLeaveEncashmentEnabled !== undefined) {
+    user.unusedLeaveEncashmentEnabled = Boolean(payload.unusedLeaveEncashmentEnabled);
+  }
+  if (payload.excessLeaveDeductionEnabled !== undefined) {
+    user.excessLeaveDeductionEnabled = Boolean(payload.excessLeaveDeductionEnabled);
+  }
+  if (payload.attendanceDeductionDays !== undefined) {
+    user.attendanceDeductionDays = Number(payload.attendanceDeductionDays);
+  }
+
+  await user.save();
+
+  const currentMonth = dayjs().tz('Asia/Dhaka').format('YYYY-MM');
+  automationService.recalculateSalary(user._id, currentMonth).catch(() => {});
+
   return user.toSafeJSON();
 };

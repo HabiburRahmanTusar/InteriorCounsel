@@ -28,6 +28,11 @@ export class LeavePoliciesComponent implements OnInit {
   showDeleteConfirm = signal(false);
   deletingPolicy = signal(false);
 
+  // Add Leave Type Modal
+  showLeaveTypeModal = signal(false);
+  savingLeaveType = signal(false);
+  newLeaveType = { name: '', code: '', isPaid: true, deductsFromBalance: true };
+
   ngOnInit() {
     const currentYear = new Date().getFullYear();
     const startYear = currentYear - 3;
@@ -173,5 +178,41 @@ export class LeavePoliciesComponent implements OnInit {
   onModalSaved() {
     this.closeModal();
     this.loadPolicies();
+  }
+
+  openLeaveTypeModal() {
+    this.newLeaveType = { name: '', code: '', isPaid: true, deductsFromBalance: true };
+    this.showLeaveTypeModal.set(true);
+  }
+
+  closeLeaveTypeModal() {
+    this.showLeaveTypeModal.set(false);
+  }
+
+  saveLeaveType() {
+    if (!this.newLeaveType.name.trim() || !this.newLeaveType.code.trim()) {
+      alert('Leave type name and code are required');
+      return;
+    }
+    this.savingLeaveType.set(true);
+    this.policyService
+      .createLeaveType({
+        name: this.newLeaveType.name.trim(),
+        code: this.newLeaveType.code.trim().toLowerCase(),
+        isPaid: this.newLeaveType.isPaid,
+        deductsFromBalance: this.newLeaveType.deductsFromBalance,
+        isActive: true,
+      })
+      .subscribe({
+        next: () => {
+          this.savingLeaveType.set(false);
+          this.closeLeaveTypeModal();
+          alert('Custom leave type created successfully.');
+        },
+        error: (err) => {
+          this.savingLeaveType.set(false);
+          alert('Error creating leave type: ' + (err.error?.message || 'Unknown error'));
+        },
+      });
   }
 }

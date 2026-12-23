@@ -1,63 +1,62 @@
-<div class="space-y-6 max-w-4xl">
+<div class="space-y-6 max-w-5xl">
   <div class="space-y-1">
-    <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Employee details</h1>
-    <p class="text-sm text-slate-500">
-      Create or modify workforce member record and system privileges
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+      {{ isEdit() ? 'Edit Employee' : 'Add New Employee' }}
+    </h1>
+    <p class="text-sm text-slate-500 dark:text-slate-400">
+      Configure profile details, reporting manager, salary structure, yearly leave quota, and monthly working-hour target.
     </p>
   </div>
 
-  <div class="bg-white border border-slate-200/80 rounded-2xl p-6 md:p-8 shadow-sm">
-    <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-6">
+  <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-6">
+    <!-- Section 1: Basic Profile -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 md:p-8 shadow-sm space-y-5">
+      <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-slate-900 dark:text-white">Personal &amp; Job Information</h2>
+        <p class="text-xs text-slate-500">Core workforce identity, shift, employee type, and approval supervisor.</p>
+      </div>
+
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         @if (isEdit()) {
           <div>
-            <label
-              class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-              >Employee ID</label
-            >
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Employee ID</label>
             <input
               type="text"
               formControlName="employeeId"
               readonly
-              class="w-full border border-slate-200 bg-slate-50 text-slate-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all cursor-not-allowed"
+              class="w-full border border-slate-200 bg-slate-50 text-slate-500 rounded-xl px-3.5 py-2.5 text-sm outline-none cursor-not-allowed"
             />
           </div>
         }
-        <div [class.col-span-2]="!isEdit()">
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Full name *</label
-          >
+        <div [class.md:col-span-2]="!isEdit()">
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Full name *</label>
           <input
             type="text"
             formControlName="name"
-            placeholder="John Doe"
-            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
+            placeholder="e.g. Rahim Uddin"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
           />
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Email address *</label
-          >
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Email address *</label>
           <input
             type="email"
             formControlName="email"
-            placeholder="john.doe@company.com"
-            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
+            placeholder="name@company.com"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
           />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Phone number</label
-          >
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Phone number</label>
           <input
             type="tel"
             formControlName="phone"
             placeholder="017XXXXXXXX"
             [class.border-rose-500]="form.controls.phone.invalid && form.controls.phone.touched"
-            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none transition-all"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none transition-all"
           />
           @if (form.controls.phone.invalid && form.controls.phone.touched) {
             <small class="block text-[11px] text-rose-600 mt-1 font-medium">{{ mobileErrorMsg }}</small>
@@ -65,236 +64,326 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Designation</label
-          >
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Designation</label>
           <input
             type="text"
             formControlName="designation"
-            placeholder="Software Engineer"
-            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
+            placeholder="e.g. Interior Architect"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
           />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Salary</label
-          >
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Department</label>
           <input
-            type="number"
-            formControlName="salary"
-            placeholder="50000"
-            min="0"
-            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
+            type="text"
+            formControlName="department"
+            placeholder="e.g. Design & Execution"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
           />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Status</label>
+          <select
+            formControlName="status"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all cursor-pointer"
+          >
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
         </div>
       </div>
+
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Role / Privileges</label
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Role / Privileges</label>
+          <select
+            formControlName="role"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all cursor-pointer"
           >
-          <div class="relative">
-            <select
-              formControlName="role"
-              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all appearance-none cursor-pointer pr-10"
-            >
-              <option value="employee">Employee</option>
-              <option value="manager">Manager</option>
-              <option value="hr">HR</option>
-              <option value="admin">Admin</option>
-              @for (role of roles(); track role) {
-                @if (role !== 'employee' && role !== 'manager' && role !== 'hr' && role !== 'admin') {
-                  <option [value]="role">{{ capitalize(role) }}</option>
-                }
+            <option value="employee">Employee</option>
+            <option value="manager">Manager</option>
+            <option value="hr">HR</option>
+            <option value="admin">Admin</option>
+            @for (role of roles(); track role) {
+              @if (role !== 'employee' && role !== 'manager' && role !== 'hr' && role !== 'admin') {
+                <option [value]="role">{{ capitalize(role) }}</option>
               }
-              <option value="custom">Other (specify custom role)...</option>
-            </select>
-            <div
-              class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </div>
-          </div>
-
-          <!-- Custom Role Text Input when 'custom' is selected -->
+            }
+            <option value="custom">Other (specify custom role)...</option>
+          </select>
           @if (form.get('role')?.value === 'custom') {
-            <div class="mt-2.5">
-              <input
-                type="text"
-                formControlName="customRole"
-                placeholder="Enter custom role name (e.g. finance, auditor)"
-                class="w-full border border-slate-200 bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2 text-xs outline-none transition-all"
-              />
-            </div>
+            <input
+              type="text"
+              formControlName="customRole"
+              placeholder="Enter custom role name (e.g. finance, supervisor)"
+              class="mt-2.5 w-full border border-slate-200 bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2 text-xs outline-none transition-all"
+            />
           }
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Status</label
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+            Reports To (Leave Approval Manager)
+          </label>
+          <select
+            formControlName="reportsTo"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all cursor-pointer"
           >
-          <div class="relative">
-            <select
-              formControlName="status"
-              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all appearance-none cursor-pointer pr-10"
-            >
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-            <div
-              class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </div>
-          </div>
+            <option value="">No direct manager (HR/Admin fallback)</option>
+            @for (mgr of managers(); track mgr.id) {
+              <option [value]="mgr._id || mgr.id">
+                {{ mgr.name }} ({{ mgr.employeeId }}) — {{ capitalize(mgr.role || '') }}
+              </option>
+            }
+          </select>
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Joining Date</label
-          >
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Joining Date</label>
           <input
             type="date"
             formControlName="joiningDate"
-            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
           />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Resignation Date</label
-          >
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Resignation Date</label>
           <input
             type="date"
             formControlName="resignationDate"
-            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
           />
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Shift</label
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Shift</label>
+          <select
+            formControlName="shiftId"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all cursor-pointer"
           >
-          <div class="relative">
-            <select
-              formControlName="shiftId"
-              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all appearance-none cursor-pointer pr-10"
-            >
-              <option value="">No shift assigned</option>
-              @for (shift of shifts(); track shift.id) {
-                <option [value]="shift.id">
-                  {{ shift.name }} ({{ formatTime(shift.startTime) }} -
-                  {{ formatTime(shift.endTime) }})
-                </option>
-              }
-            </select>
-            @if (shiftsLoading()) {
-              <div class="absolute inset-y-0 right-8 flex items-center px-2 text-slate-400">
-                <span class="text-xs">Loading...</span>
-              </div>
+            <option value="">No shift assigned</option>
+            @for (shift of shifts(); track shift.id) {
+              <option [value]="shift.id">
+                {{ shift.name }} ({{ formatTime(shift.startTime) }} - {{ formatTime(shift.endTime) }})
+              </option>
             }
-            <div
-              class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </div>
-          </div>
+          </select>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5"
-            >Employee Type</label
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Employee Type</label>
+          <select
+            formControlName="employeeType"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all cursor-pointer"
           >
-          <div class="relative">
-            <select
-              formControlName="employeeType"
-              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all appearance-none cursor-pointer pr-10"
-            >
-              <option value="">No type assigned</option>
-              @for (type of employeeTypes(); track type._id) {
-                <option [value]="type._id">
-                  {{ type.label }}
-                </option>
-              }
-            </select>
-            @if (employeeTypesLoading()) {
-              <div class="absolute inset-y-0 right-8 flex items-center px-2 text-slate-400">
-                <span class="text-xs">Loading...</span>
-              </div>
+            <option value="">No type assigned</option>
+            @for (type of employeeTypes(); track type._id) {
+              <option [value]="type._id">{{ type.label }}</option>
             }
-            <div
-              class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </div>
-          </div>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 2: Salary Structure Configuration -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 md:p-8 shadow-sm space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">Salary Structure Configuration</h2>
+          <p class="text-xs text-slate-500">Itemize monthly earnings and fixed deductions. Gross salary auto-syncs across payroll.</p>
+        </div>
+        <div class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+          Gross: ৳{{ liveGrossSalary().toLocaleString('en-US') }} / mo
         </div>
       </div>
 
-
-      <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
-        <button type="button" (click)="cancel()" class="btn btn-secondary btn-secondary-sm">
-          Cancel
-        </button>
-        <button type="submit" [disabled]="saving()" class="btn btn-primary btn-primary-sm">
-          {{ saving() ? 'Saving...' : 'Save' }}
-        </button>
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Basic Salary (৳)</label>
+          <input
+            type="number"
+            min="0"
+            formControlName="salaryBasic"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">House Rent (৳)</label>
+          <input
+            type="number"
+            min="0"
+            formControlName="salaryHouseRent"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Medical Allowance (৳)</label>
+          <input
+            type="number"
+            min="0"
+            formControlName="salaryMedical"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Transport / Conveyance (৳)</label>
+          <input
+            type="number"
+            min="0"
+            formControlName="salaryTransport"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Food Allowance (৳)</label>
+          <input
+            type="number"
+            min="0"
+            formControlName="salaryFood"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Other Allowance (৳)</label>
+          <input
+            type="number"
+            min="0"
+            formControlName="salaryOtherAllowance"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+          />
+        </div>
       </div>
-    </form>
-  </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div>
+          <label class="block text-xs font-semibold text-rose-500 uppercase tracking-wider mb-1.5">Provident Fund Ded. (৳)</label>
+          <input
+            type="number"
+            min="0"
+            formControlName="salaryProvidentFund"
+            class="w-full border border-rose-200 bg-rose-50/40 focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-rose-500 uppercase tracking-wider mb-1.5">Income Tax Ded. (৳)</label>
+          <input
+            type="number"
+            min="0"
+            formControlName="salaryTax"
+            class="w-full border border-rose-200 bg-rose-50/40 focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Total Gross Salary (৳)</label>
+          <input
+            type="number"
+            min="0"
+            formControlName="salary"
+            (input)="onDirectSalaryInput()"
+            class="w-full border border-amber-300 bg-amber-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-bold text-amber-900 outline-none"
+          />
+        </div>
+      </div>
+
+      <!-- Live Rates Preview -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Gross Earnings</div>
+          <div class="text-sm font-bold text-slate-900 mt-0.5">৳{{ liveGrossSalary().toLocaleString('en-US') }}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/70">
+          <div class="text-[10px] font-bold uppercase text-emerald-600">Net Base (After PF/Tax)</div>
+          <div class="text-sm font-bold text-emerald-800 mt-0.5">৳{{ liveNetBase().toLocaleString('en-US') }}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200/70">
+          <div class="text-[10px] font-bold uppercase text-amber-700">Daily Rate (/30d)</div>
+          <div class="text-sm font-bold text-amber-900 mt-0.5">৳{{ liveDailyRate().toLocaleString('en-US') }} / day</div>
+        </div>
+        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200/70">
+          <div class="text-[10px] font-bold uppercase text-rose-600">Hourly Cut Rate</div>
+          <div class="text-sm font-bold text-rose-800 mt-0.5">৳{{ liveHourlyRate().toLocaleString('en-US') }} / hr</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 3: Dynamic Leave & Monthly Hour Target Rules -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 md:p-8 shadow-sm space-y-5">
+      <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-slate-900 dark:text-white">Dynamic Leave &amp; Monthly Target Rules</h2>
+        <p class="text-xs text-slate-500">Per-employee overrides for yearly paid leave quota, due-leave payment, excess-leave deduction, and monthly hour target.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Yearly Leave Allowance (Days)</label>
+          <input
+            type="number"
+            min="0"
+            max="365"
+            formControlName="yearlyLeaveAllowance"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none"
+          />
+          <p class="text-[11px] text-slate-400 mt-1">Default: 20 days/year.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Monthly Target Hours (Hrs)</label>
+          <input
+            type="number"
+            min="0"
+            max="744"
+            formControlName="monthlyTargetHours"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none"
+          />
+          <p class="text-[11px] text-slate-400 mt-1">e.g. 208 hrs (26d × 8h).</p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Late Threshold (Lates = 1d Cut)</label>
+          <input
+            type="number"
+            min="1"
+            formControlName="attendanceDeductionDays"
+            class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none"
+          />
+          <p class="text-[11px] text-slate-400 mt-1">Default: 3 lates = 1 day deduction.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+        <label class="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer">
+          <input type="checkbox" formControlName="unusedLeaveEncashmentEnabled" class="mt-0.5 h-4 w-4 accent-emerald-600" />
+          <div>
+            <div class="text-xs font-bold text-slate-800">Pay Due Unused Leave</div>
+            <div class="text-[11px] text-slate-500">Used &lt; yearly quota earns cash payout for unused days.</div>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer">
+          <input type="checkbox" formControlName="excessLeaveDeductionEnabled" class="mt-0.5 h-4 w-4 accent-rose-600" />
+          <div>
+            <div class="text-xs font-bold text-slate-800">Deduct Excess Leave</div>
+            <div class="text-[11px] text-slate-500">Leave taken above yearly quota is deducted from salary.</div>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer">
+          <input type="checkbox" formControlName="hourlyDeductionEnabled" class="mt-0.5 h-4 w-4 accent-amber-600" />
+          <div>
+            <div class="text-xs font-bold text-slate-800">Hourly Target Salary Cut</div>
+            <div class="text-[11px] text-slate-500">Shortfall below monthly target hours deducted hourly.</div>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3 pt-2">
+      <button type="button" (click)="cancel()" class="btn btn-secondary btn-secondary-sm">Cancel</button>
+      <button type="submit" [disabled]="saving()" class="btn btn-primary btn-primary-sm">
+        {{ saving() ? 'Saving...' : isEdit() ? 'Update Employee' : 'Save Employee' }}
+      </button>
+    </div>
+  </form>
 </div>

@@ -190,12 +190,6 @@ export class MyLeavesComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const limit = this.getRemainingBalanceForSelectedType();
-    if (this.calculatedDays() > limit) {
-      this.toastr.warning('Requested days exceed your remaining balance');
-      return;
-    }
-
     this.saving.set(true);
     this.leaveService
       .submitMyRequest(this.newRequest)

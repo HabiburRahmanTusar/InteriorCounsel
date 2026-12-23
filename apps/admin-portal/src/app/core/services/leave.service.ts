@@ -10,9 +10,13 @@ export interface LeaveRequest {
   startDate: string;
   endDate: string;
   leaveType: string;
+  leaveTypeName?: string;
   reason: string;
   status: string;
   requestedDays: number;
+  paidDays?: number;
+  unpaidExcessDays?: number;
+  estimatedDeductionAmount?: number;
   halfDay?: boolean;
   approverRemarks?: string;
   approvalStages?: any[];
@@ -41,6 +45,14 @@ export interface LeaveBalance {
   used: LeaveBalanceDetail;
   remaining: LeaveBalanceDetail;
   list?: LeaveBalanceItem[];
+  yearlyAllowance?: number;
+  totalUsed?: number;
+  dueLeaveDays?: number;
+  excessLeaveDays?: number;
+  dailySalary?: number;
+  estimatedEncashmentAmount?: number;
+  estimatedExcessDeduction?: number;
+  monthlyTargetHours?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -58,6 +70,10 @@ export class LeaveService {
 
   updateRequestStatus(id: string, status: string, approverRemarks?: string): Observable<LeaveRequest> {
     return this.http.put<LeaveRequest>(`${this.baseUrl}/requests/${id}/status`, { status, approverRemarks });
+  }
+
+  deleteRequest(id: string): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/requests/${id}`);
   }
 
   getBalances(year?: number): Observable<LeaveBalance[]> {
