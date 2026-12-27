@@ -31,4 +31,10 @@ export class SettingsService {
   cleanDatabase(): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/clean-db`, {});
   }
+
+  resetAllExceptAdmin(): Observable<any> {
+    return this.http.post<any>(`${environment.apiBaseUrl}/admin/reset-all-except-admin`, {
+      confirm: 'RESET_ALL_EXCEPT_ADMIN',
+    });
+  }
 }

@@ -40,5 +40,6 @@ router.get('/roles', approvalWorkflowCtrl.getRoles);
 
 // Protected Accounting / Commercial Data Reset (Admin Only)
 router.post('/reset-accounting', rbac('admin'), adminResetCtrl.resetAccountingData);
+router.post('/reset-all-except-admin', rbac('admin'), adminResetCtrl.resetAllDataExceptAdmin);
 
 module.exports = router;

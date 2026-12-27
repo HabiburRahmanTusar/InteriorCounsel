@@ -2,20 +2,23 @@ import { Component, ChangeDetectionStrategy, signal, inject, OnDestroy } from '@
 import { Router, RouterLink } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { catchError, finalize, of, tap } from 'rxjs';
+import { ToastrService } from 'ngx-toastr';
 
 import { SettingsService } from '../../core/services/settings.service';
 import { AuthService } from '../../core/services/auth.service';
+import { DeleteConfirmModalComponent } from '../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
 
 @Component({
   selector: 'wfm-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, DeleteConfirmModalComponent],
   templateUrl: './settings.component.html',
 })
 export class SettingsComponent implements OnDestroy {
   private settingsService = inject(SettingsService);
   private authService = inject(AuthService);
+  private toastr = inject(ToastrService);
   private router = inject(Router);
   private destroy$ = new Subject<void>();
 
@@ -25,6 +28,15 @@ export class SettingsComponent implements OnDestroy {
   readonly savingRules = signal(false);
   readonly savingCompany = signal(false);
   readonly clearingDb = signal(false);
+  readonly showResetAllConfirm = signal(false);
+  readonly resettingAll = signal(false);
+  readonly lastResetSummary = signal<Array<{ label: string; count: number }> | null>(null);
+
+  readonly resetAllReminders = [
+    'Permanently deletes ALL non-admin users/employees, attendance logs, leaves, policies, workflows, salaries, deductions, shifts, and holidays.',
+    'Permanently deletes ALL customers, suppliers, projects, quotations, bills, vendor bills, products, cash in/out, bank transfers, financial records, petty cash, and shareholder wallets.',
+    'Admin account(s) and core system settings (company, calendar, leave types, employee types, roles) will be preserved.',
+  ];
 
   constructor() {
     this.loadCompany();
@@ -105,6 +117,38 @@ export class SettingsComponent implements OnDestroy {
           return of(null);
         }),
         finalize(() => this.savingCompany.set(false)),
+        takeUntil(this.destroy$),
+      )
+      .subscribe();
+  }
+
+  confirmResetAllExceptAdmin() {
+    if (this.resettingAll()) return;
+    this.resettingAll.set(true);
+    this.settingsService
+      .resetAllExceptAdmin()
+      .pipe(
+        tap((res: any) => {
+          try {
+            localStorage.removeItem('ic_erp_manual_attendance');
+          } catch {}
+          const data = res?.data || res || {};
+          const entries = Object.entries(data)
+            .filter(([, v]) => typeof v === 'number' && v > 0)
+            .map(([k, v]) => ({
+              label: k.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase()),
+              count: Number(v),
+            }));
+          this.lastResetSummary.set(entries);
+          this.showResetAllConfirm.set(false);
+          this.toastr.success('All data cleared successfully. Admin account(s) preserved.');
+        }),
+        catchError((err) => {
+          console.error('Failed to clear all data', err);
+          this.toastr.error(err.error?.message || err.message || 'Failed to clear data');
+          return of(null);
+        }),
+        finalize(() => this.resettingAll.set(false)),
         takeUntil(this.destroy$),
       )
       .subscribe();

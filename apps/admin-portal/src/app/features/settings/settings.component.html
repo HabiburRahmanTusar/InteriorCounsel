@@ -143,7 +143,7 @@
       @if (activeTab() === 'access') {
         <div class="space-y-4 animate-in fade-in duration-150">
           <div class="flex items-center gap-2 text-base font-bold text-slate-800">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
             </svg>
             <span>Users, Roles &amp; Menu Permissions</span>
@@ -154,7 +154,7 @@
           <div class="pt-2">
             <a
               routerLink="/access-control"
-              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 shadow-sm transition"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-600 shadow-sm transition"
             >
               <span>Open Access Control &rarr;</span>
             </a>
@@ -164,6 +164,45 @@
 
       @if (activeTab() === 'development') {
         <div class="space-y-6">
+          <!-- Clear All Data (Keep Admin Only) -->
+          <div class="p-5 border border-rose-300 bg-rose-50/50 rounded-2xl space-y-4">
+            <div class="flex items-start gap-4">
+              <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-rose-100 text-rose-700 shrink-0">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </div>
+              <div class="flex-1">
+                <h3 class="text-sm font-bold text-rose-900">Clear All Data (Keep Admin Only)</h3>
+                <p class="text-xs text-rose-800/80 mt-1 max-w-2xl leading-relaxed">
+                  Deletes all HR, Attendance, Leave, Salary, Customer, Supplier, Project, Quotation, Bill, Vendor Bill, Inventory, Cash Flow, Bank Transfer, and Shareholder data while keeping <strong>Admin account(s)</strong> and core system settings intact.
+                </p>
+              </div>
+            </div>
+
+            @if (lastResetSummary(); as summary) {
+              <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1.5">
+                <div class="font-bold">Cleanup completed:</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1 text-[11px]">
+                  @for (item of summary; track item.label) {
+                    <div>{{ item.label }}: <strong>{{ item.count }}</strong></div>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="flex justify-end pt-2 border-t border-rose-200/70">
+              <button
+                type="button"
+                (click)="showResetAllConfirm.set(true)"
+                [disabled]="resettingAll()"
+                class="inline-flex items-center justify-center px-4 py-2 text-xs font-bold rounded-xl text-white bg-rose-600 hover:bg-rose-700 transition shadow-sm disabled:opacity-50 cursor-pointer"
+              >
+                {{ resettingAll() ? 'Clearing All Data...' : 'Clear All Data (Keep Admin Only)' }}
+              </button>
+            </div>
+          </div>
+
           <div
             class="p-5 border border-rose-200 bg-rose-50/30 rounded-2xl flex items-start gap-4 animate-fade-in"
           >
@@ -227,4 +266,16 @@
       }
     </div>
   </div>
+
+  <wfm-delete-confirm-modal
+    [open]="showResetAllConfirm()"
+    title="Clear All Data (Keep Admin Only)"
+    itemLabel="All HR, Commercial, Accounting & Operational Records"
+    description="This permanently erases all data across the database except Admin user account(s) and core system configuration. This action cannot be undone."
+    [reminders]="resetAllReminders"
+    [deleting]="resettingAll()"
+    confirmLabel="Yes, Clear All Data"
+    (cancel)="showResetAllConfirm.set(false)"
+    (confirm)="confirmResetAllExceptAdmin()"
+  />
 </div>
