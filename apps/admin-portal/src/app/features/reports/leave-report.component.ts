@@ -8,12 +8,13 @@ import { ReportService } from '../../core/services/report.service';
 import { EmployeeService } from '../../core/services/employee.service';
 import { ExportService } from '../../core/services/export.service';
 import { Employee } from '../../core/models/employee.model';
+import { DateInputComponent } from '../../shared/components/date-input/date-input.component';
 
 @Component({
   selector: 'wfm-leave-report',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, DatePipe, TitleCasePipe],
+  imports: [CommonModule, DatePipe, TitleCasePipe, DateInputComponent],
   templateUrl: './leave-report.component.html',
 })
 export class LeaveReportComponent implements OnDestroy {
@@ -80,6 +81,14 @@ export class LeaveReportComponent implements OnDestroy {
 
   setTo(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
+    this.to.set(value);
+  }
+
+  setFromValue(value: string): void {
+    this.from.set(value);
+  }
+
+  setToValue(value: string): void {
     this.to.set(value);
   }
 

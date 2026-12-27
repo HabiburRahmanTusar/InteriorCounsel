@@ -26,6 +26,8 @@ exports.list = Joi.object({
 
 exports.create = Joi.object({
   employeeId: Joi.string().trim().max(30).allow('', null),
+  username: Joi.string().trim().lowercase().min(3).max(50).pattern(/^[a-z0-9._-]+$/).allow('', null),
+  password: Joi.string().min(6).max(128).allow('', null),
   name: Joi.string().trim().min(2).max(120).required(),
   email: Joi.string().email().required(),
   phone: Joi.string().trim().max(30).allow('', null),
@@ -46,10 +48,12 @@ exports.create = Joi.object({
   status: Joi.string().valid('active', 'inactive').default('active'),
   joiningDate: Joi.any().allow(null, ''),
   resignationDate: Joi.any().allow(null, ''),
+  signatureUrl: Joi.string().trim().max(700000).allow('', null),
 });
 
 exports.update = Joi.object({
   employeeId: Joi.string().trim().max(30).allow('', null),
+  username: Joi.string().trim().lowercase().min(3).max(50).pattern(/^[a-z0-9._-]+$/).allow('', null),
   name: Joi.string().trim().min(2).max(120),
   email: Joi.string().email(),
   phone: Joi.string().trim().max(30).allow('', null),
@@ -71,6 +75,55 @@ exports.update = Joi.object({
   password: Joi.string().min(4).max(128).allow('', null),
   joiningDate: Joi.any().allow(null, ''),
   resignationDate: Joi.any().allow(null, ''),
+  signatureUrl: Joi.string().trim().max(700000).allow('', null),
+  dob: Joi.string().trim().max(30).allow('', null),
+  gender: Joi.string().trim().max(30).allow('', null),
+  bloodGroup: Joi.string().trim().max(10).allow('', null),
+  nid: Joi.string().trim().max(50).allow('', null),
+  passport: Joi.string().trim().max(50).allow('', null),
+  maritalStatus: Joi.string().trim().max(30).allow('', null),
+  religion: Joi.string().trim().max(40).allow('', null),
+  nationality: Joi.string().trim().max(60).allow('', null),
+  fatherName: Joi.string().trim().max(120).allow('', null),
+  fatherMobile: Joi.string().trim().max(30).allow('', null),
+  motherName: Joi.string().trim().max(120).allow('', null),
+  motherMobile: Joi.string().trim().max(30).allow('', null),
+  spouseName: Joi.string().trim().max(120).allow('', null),
+  spouseMobile: Joi.string().trim().max(30).allow('', null),
+  childrenNames: Joi.array().items(Joi.string().trim().max(120)).max(20),
+  presentAddress: Joi.string().trim().max(300).allow('', null),
+  permanentAddress: Joi.string().trim().max(300).allow('', null),
+  city: Joi.string().trim().max(80).allow('', null),
+  district: Joi.string().trim().max(80).allow('', null),
+  division: Joi.string().trim().max(80).allow('', null),
+  postalCode: Joi.string().trim().max(20).allow('', null),
+  previousExperience: Joi.string().trim().max(200).allow('', null),
+  supervisor: Joi.string().trim().max(120).allow('', null),
+  grade: Joi.string().trim().max(80).allow('', null),
+  workLocation: Joi.string().trim().max(120).allow('', null),
+  section: Joi.string().trim().max(120).allow('', null),
+  jobType: Joi.string().trim().max(60).allow('', null),
+  probationPeriod: Joi.string().trim().max(60).allow('', null),
+  confirmationDate: Joi.string().trim().max(40).allow('', null),
+  contractNo: Joi.string().trim().max(80).allow('', null),
+  recruitmentSource: Joi.string().trim().max(120).allow('', null),
+  emergencyContact: Joi.object({
+    name: Joi.string().trim().max(120).allow('', null),
+    relationship: Joi.string().trim().max(60).allow('', null),
+    phone: Joi.string().trim().max(30).allow('', null),
+    email: Joi.string().trim().max(120).allow('', null),
+    address: Joi.string().trim().max(300).allow('', null),
+  }),
+  education: Joi.array()
+    .items(
+      Joi.object({
+        degree: Joi.string().trim().max(150).allow('', null),
+        institution: Joi.string().trim().max(200).allow('', null),
+        passingYear: Joi.string().trim().max(20).allow('', null),
+        result: Joi.string().trim().max(60).allow('', null),
+      }),
+    )
+    .max(15),
 }).min(1);
 
 exports.salaryStructure = Joi.object({

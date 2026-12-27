@@ -87,9 +87,9 @@
                 </td>
                 <td class="px-5 py-4 text-sm text-slate-700 dark:text-slate-200">
                   <div class="font-medium">
-                    {{ req.startDate | date: 'MMM d, y' }}
+                    {{ req.startDate | date: 'dd/MM/yyyy' }}
                     @if (!req.halfDay) {
-                      - {{ req.endDate | date: 'MMM d, y' }}
+                      - {{ req.endDate | date: 'dd/MM/yyyy' }}
                     }
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 mt-1">
@@ -190,13 +190,13 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Start Date *</label>
-            <input type="date" [(ngModel)]="newRequest.startDate" (change)="recalcRequestedDays()"
-              class="block w-full rounded-xl border border-slate-200 py-2 px-3 text-sm outline-none focus:border-amber-500" />
+            <wfm-date-input [(ngModel)]="newRequest.startDate" (valueChange)="recalcRequestedDays()"
+              inputClass="block w-full rounded-xl border border-slate-200 py-2 px-3 text-sm outline-none focus:border-amber-500"></wfm-date-input>
           </div>
           <div>
             <label class="block text-xs font-bold uppercase text-slate-500 mb-1">End Date *</label>
-            <input type="date" [disabled]="newRequest.halfDay" [(ngModel)]="newRequest.endDate" (change)="recalcRequestedDays()"
-              class="block w-full rounded-xl border border-slate-200 py-2 px-3 text-sm outline-none focus:border-amber-500 disabled:bg-slate-50" />
+            <wfm-date-input [disabled]="newRequest.halfDay" [(ngModel)]="newRequest.endDate" (valueChange)="recalcRequestedDays()"
+              inputClass="block w-full rounded-xl border border-slate-200 py-2 px-3 text-sm outline-none focus:border-amber-500 disabled:bg-slate-50"></wfm-date-input>
           </div>
         </div>
 
@@ -280,7 +280,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
             <div class="text-[10px] font-bold uppercase text-slate-400">Dates</div>
-            <div class="font-bold text-slate-900 mt-0.5">{{ dr.startDate | date: 'MMM d, y' }} @if (!dr.halfDay) { – {{ dr.endDate | date: 'MMM d, y' }} }</div>
+            <div class="font-bold text-slate-900 mt-0.5">{{ dr.startDate | date: 'dd/MM/yyyy' }} @if (!dr.halfDay) { – {{ dr.endDate | date: 'dd/MM/yyyy' }} }</div>
           </div>
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
             <div class="text-[10px] font-bold uppercase text-slate-400">Total / Status</div>

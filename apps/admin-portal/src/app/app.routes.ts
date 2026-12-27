@@ -181,6 +181,15 @@ export const routes: Routes = [
               ),
           },
           {
+            path: 'topsheet',
+            title: 'Daily Top Sheet',
+            canActivate: [roleGuard('admin')],
+            loadComponent: () =>
+              import('./features/commercial/topsheet/topsheet.component').then(
+                (m) => m.TopsheetComponent,
+              ),
+          },
+          {
             path: 'bills',
             title: 'Project Billing',
             loadComponent: () =>
@@ -272,6 +281,7 @@ export const routes: Routes = [
       { path: 'cash-flow', redirectTo: 'commercial/cash-flow', pathMatch: 'full' },
       { path: 'cashflow', redirectTo: 'commercial/cash-flow', pathMatch: 'full' },
       { path: 'transfers', redirectTo: 'commercial/transfers', pathMatch: 'full' },
+      { path: 'topsheet', redirectTo: 'commercial/topsheet', pathMatch: 'full' },
       { path: 'shareholders', redirectTo: 'commercial/shareholders', pathMatch: 'full' },
       {
         path: 'salary',
@@ -326,6 +336,12 @@ export const routes: Routes = [
         title: 'My Leaves',
         loadComponent: () =>
           import('./features/leaves/my-leaves.component').then((m) => m.MyLeavesComponent),
+      },
+      {
+        path: 'my-wallet',
+        title: 'My Wallet',
+        loadComponent: () =>
+          import('./features/wallet/my-wallet.component').then((m) => m.MyWalletComponent),
       },
       {
         path: 'profile',

@@ -12,6 +12,7 @@ import { Subject, takeUntil } from 'rxjs';
 import { catchError, finalize, of, tap } from 'rxjs';
 
 import { AttendanceService } from '../../core/services/attendance.service';
+import { DateInputComponent } from '../../shared/components/date-input/date-input.component';
 import { AuthService } from '../../core/services/auth.service';
 import { ExportService } from '../../core/services/export.service';
 import { ToastrService } from 'ngx-toastr';
@@ -25,7 +26,7 @@ import {
   selector: 'wfm-attendance-view',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, DateInputComponent],
   templateUrl: './attendance-view.component.html',
 })
 export class AttendanceViewComponent implements OnDestroy {
@@ -364,6 +365,10 @@ export class AttendanceViewComponent implements OnDestroy {
 
   onDateChange(event: Event) {
     const value = (event.target as HTMLInputElement).value;
+    this.onDateValueChange(value);
+  }
+
+  onDateValueChange(value: string) {
     if (value) {
       this.date.set(value);
       this.loadDaily();

@@ -7,6 +7,7 @@ import { ExportService } from '../../../core/services/export.service';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { takaInWords } from '../billing/billing.component';
 import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
+import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 
 export interface Project {
   _id?: string;
@@ -152,7 +153,7 @@ const INITIAL_PROJECTS: Project[] = [
 @Component({
   selector: 'wfm-projects',
   standalone: true,
-  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent, DateInputComponent],
   templateUrl: './projects.component.html',
 })
 export class ProjectsComponent implements OnInit {

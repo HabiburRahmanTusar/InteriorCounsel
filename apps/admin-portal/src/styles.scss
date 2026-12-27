@@ -231,34 +231,42 @@ body {
   }
 }
 
-/* Custom Scrollbar Styles */
+/* Custom Scrollbar Styles (Wide & Easy to Grab System-Wide) */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 12px;
+  height: 12px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1; /* slate-300 */
+  background: #f1f5f9; /* slate-100 */
   border-radius: 9999px;
 }
 
-::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb {
   background: #94a3b8; /* slate-400 */
+  border-radius: 9999px;
+  border: 2px solid #f1f5f9;
 }
 
-/* Firefox scrollbar support */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b; /* slate-500 */
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox scrollbar support (scoped so Chrome/Edge keep custom 12px ::-webkit-scrollbar) */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: #94a3b8 #f1f5f9;
+  }
 }
 
 /* Page entrance and layout transitions */
 main > * {
-  animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes fadeUp {
@@ -268,7 +276,7 @@ main > * {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -309,37 +317,100 @@ tbody tr {
   transition: background-color 0.15s ease;
 }
 
-/* Print Styles for Authentic Invoice Paper */
+/* Print Styles for Authentic Invoice Paper (Single-Page A4 Portrait) */
 @media print {
   @page {
     size: A4 portrait;
     margin: 0;
   }
-  body {
-    background: #fff !important;
+  html, body {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
   }
-  wfm-sidebar, wfm-navbar, header, nav, button, .btn {
+  aside,
+  wfm-sidebar,
+  wfm-header,
+  wfm-navbar,
+  wfm-command-palette,
+  wfm-quick-tools-drawer,
+  header,
+  nav,
+  button,
+  .btn,
+  .no-print,
+  .print\:hidden {
     display: none !important;
   }
+  .app-shell-root,
+  .app-shell-content,
+  main {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+  main > * {
+    animation: none !important;
+    transform: none !important;
+  }
+  .inv-page-shell {
+    margin: 0 !important;
+    padding: 0 !important;
+    animation: none !important;
+    transform: none !important;
+  }
   .inv-wrap {
+    display: block !important;
     overflow: visible !important;
     padding: 0 !important;
+    margin: 0 !important;
     background: transparent !important;
   }
   .inv-paper {
     width: 210mm !important;
-    min-height: 297mm !important;
-    height: 297mm !important;
+    max-width: 210mm !important;
+    min-height: 296.5mm !important;
+    height: 296.5mm !important;
+    max-height: 296.5mm !important;
     margin: 0 auto !important;
+    padding: 10mm 12mm 0 !important;
+    box-sizing: border-box !important;
     box-shadow: none !important;
-    padding: 28px 32px 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
     page-break-after: avoid !important;
+    break-after: avoid !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
   .inv-paper * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+  .inv-paper .inv-contact-bar {
+    margin-left: -12mm !important;
+    margin-right: -12mm !important;
+  }
+  /* Ensure printed invoice stays crisp light paper even if Dark Mode is enabled */
+  html.dark .inv-paper,
+  .dark .inv-paper {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
   }
 }
 
@@ -757,14 +828,21 @@ html:not(.dark) {
 }
 
 
+.dark ::-webkit-scrollbar-track {
+  background: #0f172a;
+}
 .dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #475569;
+  border: 2px solid #0f172a;
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #64748b;
 }
-.dark * {
-  scrollbar-color: #334155 transparent;
+@supports not selector(::-webkit-scrollbar) {
+  .dark * {
+    scrollbar-width: auto;
+    scrollbar-color: #475569 #0f172a;
+  }
 }
 
 /* Client Presentation Mode blur for confidential financial/salary data */

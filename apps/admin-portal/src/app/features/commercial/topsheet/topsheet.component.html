@@ -1,0 +1,356 @@
+<div class="p-4 sm:p-6 max-w-7xl mx-auto space-y-4 print:p-4 print:max-w-none print:space-y-3">
+  <!-- Printable Brand Header -->
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800 print:border-slate-800">
+    <div class="flex items-center gap-3">
+      <span class="inline-flex items-center justify-center p-2.5 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 print:hidden">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </span>
+      <div>
+        <h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+          Daily Top Sheet
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 uppercase print:border-slate-400">
+            Admin Only
+          </span>
+        </h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Interior Counsel &mdash; <span class="font-bold text-slate-700 dark:text-slate-200">{{ displayDateLabel() }}</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Date Picker & Export Controls (Hidden in Print) -->
+    <div class="flex flex-wrap items-center gap-2 print:hidden">
+      <div class="inline-flex items-center gap-1 bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+        <button
+          type="button"
+          (click)="shiftDay(-1)"
+          class="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+          title="Previous Day"
+        >&lsaquo;</button>
+        <div class="w-36">
+          <wfm-date-input
+            [ngModel]="selectedDate()"
+            (ngModelChange)="onDateChange($event)"
+            inputClass="w-full px-2 py-1 rounded-lg border border-transparent bg-transparent text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
+          ></wfm-date-input>
+        </div>
+        <button
+          type="button"
+          (click)="shiftDay(1)"
+          class="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+          title="Next Day"
+        >&rsaquo;</button>
+        <button
+          type="button"
+          (click)="goToday()"
+          class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer"
+        >Today</button>
+      </div>
+
+      <button
+        type="button"
+        (click)="exportExcel()"
+        class="px-3 py-1.5 rounded-lg border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 text-xs font-bold cursor-pointer"
+      >Excel</button>
+      <button
+        type="button"
+        (click)="exportPdf()"
+        class="px-3 py-1.5 rounded-lg border border-rose-600/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 text-xs font-bold cursor-pointer"
+      >PDF</button>
+      <button
+        type="button"
+        (click)="printSheet()"
+        class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold cursor-pointer"
+      >Print A4</button>
+      <button
+        type="button"
+        (click)="loadTopSheet()"
+        [disabled]="loading()"
+        class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
+        title="Refresh"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" [class.animate-spin]="loading()" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="flex items-center justify-center py-16">
+      <div class="flex flex-col items-center gap-3">
+        <div class="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+        <p class="text-xs font-semibold text-slate-500">Generating Daily Top Sheet...</p>
+      </div>
+    </div>
+  } @else {
+    @if (usingFallback()) {
+      <div class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-medium print:hidden">
+        Computed live from Commercial Cash Flow &amp; Billing records. (Daily attendance counts appear once the latest backend endpoint is deployed.)
+      </div>
+    }
+
+    <!-- Row 1: Opening & Closing Balance Reconciliation (5 Cards) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="p-3.5 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-2xs">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Opening Balance</div>
+        <div class="text-lg font-black text-slate-900 dark:text-white mt-0.5">৳{{ (balances().openingBalance || 0) | number:'1.2-2' }}</div>
+        <div class="text-[10px] text-slate-500 mt-1">
+          Cash: ৳{{ (balances().openingCash || 0) | number:'1.0-0' }} · Bank: ৳{{ (balances().openingBank || 0) | number:'1.0-0' }}
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-white dark:bg-slate-800/90 border border-emerald-200/80 shadow-2xs">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Daily Cash In (+)</div>
+        <div class="text-lg font-black text-emerald-600 mt-0.5">৳{{ (balances().totalCashIn || 0) | number:'1.2-2' }}</div>
+        <div class="text-[10px] text-slate-500 mt-1">
+          Cash: ৳{{ (balances().cashInCash || 0) | number:'1.0-0' }} · Bank: ৳{{ (balances().cashInBank || 0) | number:'1.0-0' }}
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-white dark:bg-slate-800/90 border border-rose-200/80 shadow-2xs">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-rose-600">Daily Cash Out (-)</div>
+        <div class="text-lg font-black text-rose-600 mt-0.5">৳{{ (balances().totalCashOut || 0) | number:'1.2-2' }}</div>
+        <div class="text-[10px] text-slate-500 mt-1">
+          Cash: ৳{{ (balances().cashOutCash || 0) | number:'1.0-0' }} · Bank: ৳{{ (balances().cashOutBank || 0) | number:'1.0-0' }}
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-2xs">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Net Day Movement</div>
+        <div class="text-lg font-black mt-0.5" [ngClass]="(balances().netMovement || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'">
+          {{ (balances().netMovement || 0) >= 0 ? '+' : '' }}৳{{ (balances().netMovement || 0) | number:'1.2-2' }}
+        </div>
+        <div class="text-[10px] text-slate-500 mt-1">Cash In − Cash Out</div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/70 shadow-2xs">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">Closing Balance</div>
+        <div class="text-lg font-black text-amber-900 dark:text-amber-200 mt-0.5">৳{{ (balances().closingBalance || 0) | number:'1.2-2' }}</div>
+        <div class="text-[10px] text-amber-800/80 dark:text-amber-300/80 mt-1">
+          Cash: ৳{{ (balances().closingCash || 0) | number:'1.0-0' }} · Bank: ৳{{ (balances().closingBank || 0) | number:'1.0-0' }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: Daily Business Activity (4 Compact Cards) -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="p-3 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sales Billed ({{ kpis().salesCount || 0 }})</div>
+        <div class="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">৳{{ (kpis().salesTotal || 0) | number:'1.2-2' }}</div>
+        <div class="text-[10px] text-slate-500">Due: ৳{{ (kpis().salesDue || 0) | number:'1.0-0' }}</div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Purchases ({{ kpis().purchaseCount || 0 }})</div>
+        <div class="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">৳{{ (kpis().purchaseTotal || 0) | number:'1.2-2' }}</div>
+        <div class="text-[10px] text-slate-500">Net vendor procurement</div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Office Overheads</div>
+        <div class="text-base font-extrabold text-rose-600 mt-0.5">৳{{ (kpis().officeExpensesTotal || 0) | number:'1.2-2' }}</div>
+        <div class="text-[10px] text-slate-500">Admin &amp; utility expenses</div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Staff Attendance</div>
+        @if (attendance(); as att) {
+          <div class="text-base font-extrabold text-emerald-600 mt-0.5">{{ att.present }} / {{ att.totalStaff }} Present</div>
+          <div class="text-[10px] text-slate-500">Late: {{ att.late }} · Leave: {{ att.onLeave }} · Absent: {{ att.absent }}</div>
+        } @else {
+          <div class="text-sm font-bold text-slate-400 mt-1">—</div>
+          <div class="text-[10px] text-slate-400">Synced after API deploy</div>
+        }
+      </div>
+    </div>
+
+    <!-- Row 3: Expense Breakdown Chips -->
+    @if (expenseByCategory().length > 0) {
+      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-3 flex flex-wrap items-center gap-2">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Disbursement Breakdown:</span>
+        @for (c of expenseByCategory(); track c.category) {
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+            <span>{{ formatType(c.category) }}</span>
+            <span class="text-slate-400">({{ c.count }})</span>
+            <span class="font-bold text-rose-600">৳{{ c.total | number:'1.2-2' }}</span>
+          </span>
+        }
+      </div>
+    }
+
+    <!-- Row 4: Side-by-Side Cash In & Cash Out Tables -->
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 print:grid-cols-1">
+      <!-- Cash In Table -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+        <div class="px-4 py-2.5 bg-emerald-50/70 dark:bg-emerald-950/30 border-b border-emerald-100 dark:border-emerald-900/50 flex items-center justify-between">
+          <h2 class="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+            Cash In — Receipts ({{ cashInRows().length }})
+          </h2>
+          <span class="text-xs font-extrabold text-emerald-700">৳{{ (balances().totalCashIn || 0) | number:'1.2-2' }}</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2">Receipt #</th>
+                <th class="px-3 py-2">Source / Client</th>
+                <th class="px-3 py-2">Bill</th>
+                <th class="px-3 py-2">Method</th>
+                <th class="px-3 py-2 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (r of cashInRows(); track r._id) {
+                <tr>
+                  <td class="px-3 py-2 font-mono font-bold text-emerald-700 whitespace-nowrap">{{ r.receiptNumber || '—' }}</td>
+                  <td class="px-3 py-2 font-semibold text-slate-800">{{ getCashInSource(r) }}</td>
+                  <td class="px-3 py-2 font-mono text-slate-500">{{ r.billId?.billNumber || '—' }}</td>
+                  <td class="px-3 py-2 uppercase text-[10px] font-bold text-slate-500">{{ r.paymentMethod || 'cash' }}</td>
+                  <td class="px-3 py-2 text-right font-extrabold text-emerald-600 whitespace-nowrap">৳{{ (r.amount || 0) | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="px-3 py-6 text-center text-slate-400 italic">No cash-in receipts on {{ shortDateLabel() }}.</td>
+                </tr>
+              }
+            </tbody>
+            @if (cashInRows().length > 0) {
+              <tfoot class="bg-emerald-50/50 border-t border-emerald-200 font-bold text-xs">
+                <tr>
+                  <td colspan="4" class="px-3 py-2 text-right text-emerald-800">Total Cash In</td>
+                  <td class="px-3 py-2 text-right text-emerald-700">৳{{ (balances().totalCashIn || 0) | number:'1.2-2' }}</td>
+                </tr>
+              </tfoot>
+            }
+          </table>
+        </div>
+      </div>
+
+      <!-- Cash Out Table -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+        <div class="px-4 py-2.5 bg-rose-50/70 dark:bg-rose-950/30 border-b border-rose-100 dark:border-rose-900/50 flex items-center justify-between">
+          <h2 class="text-xs font-black uppercase tracking-wider text-rose-800 dark:text-rose-300">
+            Cash Out — Disbursements ({{ cashOutRows().length }})
+          </h2>
+          <span class="text-xs font-extrabold text-rose-700">৳{{ (balances().totalCashOut || 0) | number:'1.2-2' }}</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2">Voucher #</th>
+                <th class="px-3 py-2">Category</th>
+                <th class="px-3 py-2">Payee</th>
+                <th class="px-3 py-2">Method</th>
+                <th class="px-3 py-2 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (r of cashOutRows(); track r._id) {
+                <tr>
+                  <td class="px-3 py-2 font-mono font-bold text-rose-700 whitespace-nowrap">{{ r.voucherNumber || '—' }}</td>
+                  <td class="px-3 py-2 font-semibold text-slate-800">{{ formatType(r.type) }}</td>
+                  <td class="px-3 py-2 text-slate-600">{{ getCashOutPayee(r) }}</td>
+                  <td class="px-3 py-2 uppercase text-[10px] font-bold text-slate-500">{{ r.paymentMethod || 'cash' }}</td>
+                  <td class="px-3 py-2 text-right font-extrabold text-rose-600 whitespace-nowrap">৳{{ (r.amount || 0) | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="px-3 py-6 text-center text-slate-400 italic">No cash-out disbursements on {{ shortDateLabel() }}.</td>
+                </tr>
+              }
+            </tbody>
+            @if (cashOutRows().length > 0) {
+              <tfoot class="bg-rose-50/50 border-t border-rose-200 font-bold text-xs">
+                <tr>
+                  <td colspan="4" class="px-3 py-2 text-right text-rose-800">Total Cash Out</td>
+                  <td class="px-3 py-2 text-right text-rose-700">৳{{ (balances().totalCashOut || 0) | number:'1.2-2' }}</td>
+                </tr>
+              </tfoot>
+            }
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 5: Bills Raised & Bank Transfers -->
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 print:grid-cols-2">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="text-xs font-black uppercase tracking-wider text-slate-700">Sales Invoices Raised ({{ bills().length }})</h2>
+          <a routerLink="/commercial/bills" class="text-[11px] font-bold text-amber-600 hover:underline print:hidden">View All &rarr;</a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2">Bill #</th>
+                <th class="px-3 py-2">Client / Project</th>
+                <th class="px-3 py-2">Status</th>
+                <th class="px-3 py-2 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (b of bills(); track b._id) {
+                <tr>
+                  <td class="px-3 py-2 font-mono font-bold text-amber-700">{{ b.billNumber }}</td>
+                  <td class="px-3 py-2 font-semibold text-slate-800">{{ b.customerId?.name || b.customerName || b.projectName || '—' }}</td>
+                  <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">{{ b.status }}</span></td>
+                  <td class="px-3 py-2 text-right font-bold">৳{{ (b.totalAmount || 0) | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="px-3 py-5 text-center text-slate-400 italic">No sales invoices raised on {{ shortDateLabel() }}.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="text-xs font-black uppercase tracking-wider text-slate-700">Bank / Cash Transfers ({{ transfers().length }})</h2>
+          <a routerLink="/commercial/transfers" class="text-[11px] font-bold text-amber-600 hover:underline print:hidden">View All &rarr;</a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2">Ref #</th>
+                <th class="px-3 py-2">From &rarr; To</th>
+                <th class="px-3 py-2 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (t of transfers(); track t._id) {
+                <tr>
+                  <td class="px-3 py-2 font-mono font-bold text-slate-700">{{ t.transferNumber || '—' }}</td>
+                  <td class="px-3 py-2 text-slate-700">{{ t.transferFrom }} &rarr; {{ t.transferTo }}</td>
+                  <td class="px-3 py-2 text-right font-bold">৳{{ (t.amount || 0) | number:'1.2-2' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3" class="px-3 py-5 text-center text-slate-400 italic">No bank/cash transfers on {{ shortDateLabel() }}.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Print-Only Executive Signatures -->
+    <div class="hidden print:flex justify-between items-end pt-14 px-8">
+      <div class="w-48 border-t border-slate-800 text-center pt-1.5 text-xs font-semibold text-slate-700">
+        Prepared By (Accounts)
+      </div>
+      <div class="w-48 border-t border-slate-800 text-center pt-1.5 text-xs font-semibold text-slate-700">
+        Approved By (Admin / MD)
+      </div>
+    </div>
+  }
+</div>

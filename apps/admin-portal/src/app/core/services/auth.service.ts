@@ -4,7 +4,13 @@ import { Observable, throwError } from 'rxjs';
 import { tap, shareReplay, finalize } from 'rxjs/operators';
 
 import { environment } from '../../../environments/environment';
-import { AuthTokens, LoginPayload, AuthUser } from '../models/auth.model';
+import {
+  AuthTokens,
+  LoginPayload,
+  AuthUser,
+  TwoFactorSetupResponse,
+  TwoFactorEnableResponse,
+} from '../models/auth.model';
 
 /**
  * Auth service — handles tokens, current user, and session state.
@@ -28,16 +34,62 @@ export class AuthService {
   login(payload: LoginPayload): Observable<AuthTokens> {
     return this.http.post<AuthTokens>(`${this.baseUrl}/login`, payload).pipe(
       tap((tokens: any) => {
+        if (tokens?.requiresTwoFactor) {
+          return;
+        }
         const user: AuthUser = {
           id: tokens.id || '',
           employeeId: tokens.employeeId || '',
+          username: tokens.username || '',
           name: tokens.name || payload.email.split('@')[0],
-          email: payload.email,
+          email: tokens.email || payload.email,
           role: tokens.role || 'admin',
+          twoFactorEnabled: Boolean(tokens.twoFactorEnabled),
         };
         this.setSession(tokens, user, payload.rememberMe ?? false);
       }),
     );
+  }
+
+  verifyTwoFactorLogin(payload: {
+    tempToken: string;
+    code: string;
+    rememberMe?: boolean;
+  }): Observable<AuthTokens> {
+    return this.http
+      .post<AuthTokens>(`${this.baseUrl}/2fa/verify-login`, {
+        tempToken: payload.tempToken,
+        code: payload.code,
+      })
+      .pipe(
+        tap((tokens: any) => {
+          const user: AuthUser = {
+            id: tokens.id || '',
+            employeeId: tokens.employeeId || '',
+            username: tokens.username || '',
+            name: tokens.name || '',
+            email: tokens.email || '',
+            role: tokens.role || 'employee',
+            twoFactorEnabled: Boolean(tokens.twoFactorEnabled),
+          };
+          this.setSession(tokens, user, payload.rememberMe ?? false);
+        }),
+      );
+  }
+
+  setupTwoFactor(): Observable<TwoFactorSetupResponse> {
+    return this.http.post<TwoFactorSetupResponse>(`${this.baseUrl}/2fa/setup`, {});
+  }
+
+  enableTwoFactor(code: string): Observable<TwoFactorEnableResponse> {
+    return this.http.post<TwoFactorEnableResponse>(`${this.baseUrl}/2fa/enable`, { code });
+  }
+
+  disableTwoFactor(payload: {
+    password: string;
+    code: string;
+  }): Observable<{ twoFactorEnabled: boolean }> {
+    return this.http.post<{ twoFactorEnabled: boolean }>(`${this.baseUrl}/2fa/disable`, payload);
   }
 
   logout(): Observable<void> {
@@ -102,14 +154,28 @@ export class AuthService {
     return this.http.get<AuthUser>(`${this.baseUrl}/me`);
   }
 
+  updateMySignature(signatureUrl: string): Observable<AuthUser> {
+    return this.http.put<AuthUser>(`${this.baseUrl}/me/signature`, { signatureUrl });
+  }
+
+  updateMyProfile(payload: Record<string, any>): Observable<any> {
+    return this.http.put<any>(`${this.baseUrl}/me/profile`, payload);
+  }
+
+  getMyWallet(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/me/wallet`);
+  }
+
   // ---- Session helpers ----
 
   setSession(tokens: AuthTokens, user: AuthUser, rememberMe: boolean = false): void {
-    this._accessToken.set(tokens.accessToken);
+    const accessToken = tokens.accessToken || '';
+    const refreshToken = tokens.refreshToken || '';
+    this._accessToken.set(accessToken);
     this._user.set(user);
     const storage = rememberMe ? localStorage : sessionStorage;
-    storage.setItem('accessToken', tokens.accessToken);
-    storage.setItem('refreshToken', tokens.refreshToken);
+    storage.setItem('accessToken', accessToken);
+    storage.setItem('refreshToken', refreshToken);
     storage.setItem('currentUser', JSON.stringify(user));
 
     const otherStorage = rememberMe ? sessionStorage : localStorage;

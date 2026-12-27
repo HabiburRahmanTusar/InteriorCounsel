@@ -543,6 +543,40 @@ exports.getPortalSummary = async (targetUserId, currentUser) => {
   }));
 
   const totalPoolPercentage = capTable.reduce((acc, c) => acc + (c.sharePercentage || 0), 0);
+  const sortedTransactions = (wallet.transactions || []).sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  // Wallet insights: live current-month projection + last activity + personal loan/salary snapshot
+  const currentMonth = dayjs().tz('Asia/Dhaka').format('YYYY-MM');
+  let estimatedCurrentMonthProfit = 0;
+  let estimatedMyShare = 0;
+  try {
+    const preview = await exports.calculateProfitRange(currentMonth, currentMonth);
+    estimatedCurrentMonthProfit = Number(preview?.netProfit || 0);
+    if (estimatedCurrentMonthProfit > 0) {
+      estimatedMyShare = Number(
+        (estimatedCurrentMonthProfit * ((wallet.sharePercentage || 0) / 100)).toFixed(2),
+      );
+    }
+  } catch {
+    estimatedCurrentMonthProfit = 0;
+    estimatedMyShare = 0;
+  }
+
+  const lastDist = sortedTransactions.find((t) => t.type === 'distribution') || null;
+  const lastDraw = sortedTransactions.find((t) => t.type === 'withdrawal') || null;
+
+  const [partnerUser, partnerLoanOuts, partnerLoanIns] = await Promise.all([
+    User.findById(shareholderId).select('salary salaryStructure'),
+    CashOut.find({ type: 'employee_loan', employeeId: shareholderId }).select('amount'),
+    CashIn.find({ type: 'employee_loan_return', employeeId: shareholderId }).select('amount'),
+  ]);
+
+  const personalLoanTaken = partnerLoanOuts.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+  const personalLoanRepaid = partnerLoanIns.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+  const personalLoanOutstanding = Math.max(0, Number((personalLoanTaken - personalLoanRepaid).toFixed(2)));
+  const personalMonthlySalary = Number(
+    partnerUser?.salaryStructure?.grossSalary || partnerUser?.salary || 0,
+  );
 
   return {
     shareholder: wallet.shareholderId,
@@ -554,7 +588,18 @@ exports.getPortalSummary = async (targetUserId, currentUser) => {
       totalWithdrawn: wallet.totalWithdrawn,
       currentBalance: wallet.currentBalance,
       status: wallet.status,
-      transactions: (wallet.transactions || []).sort((a, b) => new Date(b.date) - new Date(a.date)),
+      transactions: sortedTransactions,
+    },
+    walletInsights: {
+      currentMonth,
+      estimatedCurrentMonthProfit,
+      estimatedMyShare,
+      lastDistributionDate: lastDist?.date || null,
+      lastDistributionAmount: Number(lastDist?.amount || 0),
+      lastWithdrawalDate: lastDraw?.date || null,
+      lastWithdrawalAmount: Number(lastDraw?.amount || 0),
+      personalMonthlySalary,
+      personalLoanOutstanding,
     },
     companyMetrics: {
       totalConfirmedSales,

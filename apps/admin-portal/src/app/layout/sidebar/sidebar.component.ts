@@ -33,6 +33,7 @@ export class SidebarComponent {
 
   readonly hasPeopleGroup = computed(
     () =>
+      this.currentRole() !== 'shareholder' ||
       this.hasMenu('employees') ||
       this.hasMenu('attendance') ||
       this.hasMenu('manual-attendance') ||

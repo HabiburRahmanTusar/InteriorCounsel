@@ -20,5 +20,6 @@ router.put('/:id', rbac('admin', 'hr'), validate(schemas.update), ctrl.update);
 router.delete('/:id', rbac('admin'), ctrl.remove);
 router.put('/:id/shift', rbac('admin', 'hr'), validate(schemas.assignShift), ctrl.assignShift);
 router.put('/:id/salary-structure', rbac('admin', 'hr'), validate(schemas.salaryStructure), ctrl.updateSalaryStructure);
+router.post('/:id/reset-2fa', rbac('admin'), ctrl.resetTwoFactor);
 
 module.exports = router;

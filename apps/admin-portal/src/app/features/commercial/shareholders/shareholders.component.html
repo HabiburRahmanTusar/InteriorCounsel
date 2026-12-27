@@ -158,7 +158,7 @@
           @if (monthlyProfit().isDistributed) {
             <span class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5">
               <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-              <span>✓ Final Disbursed ({{ monthlyProfit().distributionDate | date:'mediumDate' }})</span>
+              <span>✓ Final Disbursed ({{ monthlyProfit().distributionDate | date:'dd/MM/yyyy' }})</span>
             </span>
           } @else if (monthlyProfit().netProfit > 0) {
             <button
@@ -890,7 +890,7 @@
             <tbody class="divide-y divide-slate-100">
               @for (t of (activeWallet().transactions || []); track t._id || t.date) {
                 <tr class="hover:bg-slate-50/50">
-                  <td class="py-2.5 px-3 whitespace-nowrap">{{ t.date | date:'mediumDate' }}</td>
+                  <td class="py-2.5 px-3 whitespace-nowrap">{{ t.date | date:'dd/MM/yyyy' }}</td>
                   <td class="py-2.5 px-3">
                     <span
                       class="px-2 py-0.5 rounded-full text-[10px] font-bold"

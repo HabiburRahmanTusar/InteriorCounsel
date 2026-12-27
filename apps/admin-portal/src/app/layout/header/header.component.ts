@@ -60,6 +60,25 @@ export class HeaderComponent {
     return name ? name.charAt(0).toUpperCase() : 'A';
   }
 
+  twoFactorEnabled(): boolean {
+    return Boolean(this.auth.currentUser()?.twoFactorEnabled);
+  }
+
+  goToProfile() {
+    this.showDropdown.set(false);
+    this.router.navigate(['/profile']);
+  }
+
+  goToTwoFactor() {
+    this.showDropdown.set(false);
+    this.router.navigate(['/profile'], { queryParams: { section: '2fa' } });
+  }
+
+  goToChangePassword() {
+    this.showDropdown.set(false);
+    this.router.navigate(['/change-password']);
+  }
+
   logout() {
     this.loggingOut.set(true);
     this.auth

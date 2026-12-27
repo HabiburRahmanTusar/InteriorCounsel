@@ -71,6 +71,22 @@
               <span>Executive Analytics</span>
             </a>
           }
+
+          @if (currentRole() === 'admin') {
+            <a
+              routerLink="/commercial/topsheet"
+              routerLinkActive="bg-amber-50 text-amber-900 font-bold dark:bg-amber-950/50 dark:text-amber-300"
+              class="flex items-center justify-between text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100 px-3 py-2 rounded-xl transition"
+            >
+              <div class="flex items-center gap-2.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span>Daily Top Sheet</span>
+              </div>
+              <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">Admin</span>
+            </a>
+          }
         </div>
       }
 
@@ -271,7 +287,7 @@
             </a>
           }
 
-          @if (hasMenu('attendance')) {
+          @if (hasMenu('attendance') || currentRole() === 'employee') {
             <a
               routerLink="/attendance"
               routerLinkActive="bg-amber-50 text-amber-900 font-bold dark:bg-amber-950/50 dark:text-amber-300"
@@ -298,6 +314,33 @@
                 <span>Manual Attendance</span>
               </div>
               <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">Admin</span>
+            </a>
+          }
+
+          @if (currentRole() !== 'shareholder') {
+            <a
+              routerLink="/my-leaves"
+              routerLinkActive="bg-amber-50 text-amber-900 font-bold dark:bg-amber-950/50 dark:text-amber-300"
+              class="flex items-center gap-2.5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100 px-3 py-2 rounded-xl transition"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>My Leaves</span>
+            </a>
+
+            <a
+              routerLink="/my-wallet"
+              routerLinkActive="bg-amber-50 text-amber-900 font-bold dark:bg-amber-950/50 dark:text-amber-300"
+              class="flex items-center justify-between text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-slate-100 px-3 py-2 rounded-xl transition"
+            >
+              <div class="flex items-center gap-2.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                </svg>
+                <span>My Wallet</span>
+              </div>
+              <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">Wallet</span>
             </a>
           }
 

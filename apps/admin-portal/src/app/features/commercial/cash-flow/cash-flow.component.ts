@@ -10,11 +10,12 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ExportService } from '../../../core/services/export.service';
 import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
 import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
+import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 
 @Component({
   selector: 'wfm-cash-flow',
   standalone: true,
-  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent, DateInputComponent],
   templateUrl: './cash-flow.component.html',
 })
 export class CashFlowComponent implements OnInit {

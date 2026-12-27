@@ -9,3 +9,12 @@ exports.getSummary = async (req, res, next) => {
     return next(err);
   }
 };
+
+exports.getDailyTopSheet = async (req, res, next) => {
+  try {
+    const sheet = await financialDashboardService.getDailyTopSheet(req.query.date);
+    return apiResponse.ok(res, sheet, 'Daily top sheet retrieved');
+  } catch (err) {
+    return next(err);
+  }
+};

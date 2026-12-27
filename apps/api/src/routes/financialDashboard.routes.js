@@ -8,5 +8,6 @@ const router = express.Router();
 router.use(auth);
 
 router.get('/summary', rbac('admin', 'hr', 'manager'), ctrl.getSummary);
+router.get('/topsheet', rbac('admin'), ctrl.getDailyTopSheet);
 
 module.exports = router;

@@ -25,7 +25,7 @@
         </svg>
         Print
       </button>
-      @if (employee()) {
+      @if (employee() && isAdmin()) {
         <a [routerLink]="['/employees', employee()?.id]" class="btn btn-primary btn-sm">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -171,20 +171,30 @@
             </div>
             <div class="card-body info-grid">
               <div class="info-row"><div class="l">Full Name</div><div class="v">{{ emp.name }}</div></div>
-              <div class="info-row"><div class="l">Mobile</div><div class="v"><a [href]="'tel:' + emp.phone" class="text-indigo-600 font-semibold">{{ emp.phone || '—' }}</a></div></div>
-              <div class="info-row"><div class="l">Date of Birth</div><div class="v">{{ emp.dob || '14 Mar 1994' }}</div></div>
-              <div class="info-row"><div class="l">NID No.</div><div class="v">{{ emp.nid || '7362819401827' }}</div></div>
-              <div class="info-row"><div class="l">Passport No.</div><div class="v">{{ emp.passport || 'A28391048' }}</div></div>
+              <div class="info-row"><div class="l">Mobile</div><div class="v">@if (emp.phone) { <a [href]="'tel:' + emp.phone" class="text-indigo-600 font-semibold">{{ emp.phone }}</a> } @else { — }</div></div>
+              <div class="info-row"><div class="l">Date of Birth</div><div class="v">{{ emp.dob ? formatDate(emp.dob) : '—' }}</div></div>
+              <div class="info-row"><div class="l">NID No.</div><div class="v">{{ emp.nid || '—' }}</div></div>
+              <div class="info-row"><div class="l">Passport No.</div><div class="v">{{ emp.passport || '—' }}</div></div>
               <div class="info-row"><div class="l">Email</div><div class="v"><a [href]="'mailto:' + emp.email" class="text-indigo-600 font-semibold">{{ emp.email }}</a></div></div>
-              <div class="info-row"><div class="l">Father's Name</div><div class="v">{{ emp.fatherName || 'Md. Rafiqul Islam' }}</div></div>
-              <div class="info-row"><div class="l">Mother's Name</div><div class="v">{{ emp.motherName || 'Mst. Rokeya Begum' }}</div></div>
-              <div class="info-row"><div class="l">Marital Status</div><div class="v">{{ emp.maritalStatus || 'Married' }}</div></div>
+              <div class="info-row"><div class="l">Father's Name</div><div class="v">{{ emp.fatherName || '—' }}</div></div>
+              <div class="info-row"><div class="l">Mother's Name</div><div class="v">{{ emp.motherName || '—' }}</div></div>
+              <div class="info-row"><div class="l">Marital Status</div><div class="v">{{ emp.maritalStatus || '—' }}</div></div>
               <div class="info-row"><div class="l">Spouse's Name</div><div class="v">{{ emp.spouseName || '—' }}</div></div>
-              <div class="info-row"><div class="l">Blood Group</div><div class="v"><span class="badge badge-red font-bold">{{ emp.bloodGroup || 'B+' }}</span></div></div>
-              <div class="info-row"><div class="l">Religion / Nationality</div><div class="v">{{ (emp.religion || 'Islam') + ' / ' + (emp.nationality || 'Bangladeshi') }}</div></div>
+              <div class="info-row"><div class="l">Blood Group</div><div class="v">@if (emp.bloodGroup) { <span class="badge badge-red font-bold">{{ emp.bloodGroup }}</span> } @else { — }</div></div>
+              <div class="info-row"><div class="l">Religion / Nationality</div><div class="v">{{ (emp.religion || '—') + ' / ' + (emp.nationality || '—') }}</div></div>
               @if (emp.childrenNames && emp.childrenNames.length > 0) {
                 <div class="info-row col-span-2"><div class="l">Dependent Children</div><div class="v">{{ emp.childrenNames.join(', ') }}</div></div>
               }
+              <div class="info-row col-span-2">
+                <div class="l">Authorized Signature</div>
+                <div class="v">
+                  @if (emp.signatureUrl) {
+                    <img [src]="emp.signatureUrl" alt="Employee Signature" class="max-h-12 max-w-[180px] object-contain" style="mix-blend-mode: multiply;" />
+                  } @else {
+                    <span class="text-slate-400">Not uploaded</span>
+                  }
+                </div>
+              </div>
             </div>
           </div>
 
@@ -231,12 +241,12 @@
               </h3>
             </div>
             <div class="card-body info-grid">
-              <div class="info-row col-span-2"><div class="l">Present Address</div><div class="v">{{ emp.presentAddress || 'House # 24, Road # 6, Dhanmondi, Dhaka' }}</div></div>
-              <div class="info-row col-span-2"><div class="l">Permanent Address</div><div class="v">{{ emp.permanentAddress || 'Same as Present Address' }}</div></div>
-              <div class="info-row"><div class="l">City</div><div class="v">{{ emp.city || 'Dhaka' }}</div></div>
-              <div class="info-row"><div class="l">District</div><div class="v">{{ emp.district || 'Dhaka' }}</div></div>
-              <div class="info-row"><div class="l">Division</div><div class="v">{{ emp.division || 'Dhaka' }}</div></div>
-              <div class="info-row"><div class="l">Postal Code</div><div class="v">{{ emp.postalCode || '1205' }}</div></div>
+              <div class="info-row col-span-2"><div class="l">Present Address</div><div class="v">{{ emp.presentAddress || '—' }}</div></div>
+              <div class="info-row col-span-2"><div class="l">Permanent Address</div><div class="v">{{ emp.permanentAddress || '—' }}</div></div>
+              <div class="info-row"><div class="l">City</div><div class="v">{{ emp.city || '—' }}</div></div>
+              <div class="info-row"><div class="l">District</div><div class="v">{{ emp.district || '—' }}</div></div>
+              <div class="info-row"><div class="l">Division</div><div class="v">{{ emp.division || '—' }}</div></div>
+              <div class="info-row"><div class="l">Postal Code</div><div class="v">{{ emp.postalCode || '—' }}</div></div>
             </div>
           </div>
 
@@ -263,12 +273,16 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (edu of getEducation(emp); track edu.degree) {
+                  @for (edu of getEducation(emp); track $index) {
                     <tr>
-                      <td class="font-semibold">{{ edu.degree }}</td>
-                      <td>{{ edu.institution }}</td>
-                      <td>{{ edu.passingYear }}</td>
-                      <td><span class="badge badge-green font-bold">{{ edu.result }}</span></td>
+                      <td class="font-semibold">{{ edu.degree || '—' }}</td>
+                      <td>{{ edu.institution || '—' }}</td>
+                      <td>{{ edu.passingYear || '—' }}</td>
+                      <td><span class="badge badge-green font-bold">{{ edu.result || '—' }}</span></td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="4" class="text-center py-6 text-slate-400">No education records added yet.</td>
                     </tr>
                   }
                 </tbody>
@@ -289,13 +303,19 @@
                 Emergency Contact Information
               </h3>
             </div>
-            <div class="card-body info-grid" *ngIf="getEmergency(emp) as emg">
-              <div class="info-row"><div class="l">Name</div><div class="v">{{ emg.name }}</div></div>
-              <div class="info-row"><div class="l">Relationship</div><div class="v font-semibold">{{ emg.relationship }}</div></div>
-              <div class="info-row"><div class="l">Mobile</div><div class="v"><a [href]="'tel:' + emg.phone" class="text-indigo-600 font-semibold">{{ emg.phone }}</a></div></div>
-              <div class="info-row"><div class="l">Email</div><div class="v">{{ emg.email || '—' }}</div></div>
-              <div class="info-row col-span-2"><div class="l">Address</div><div class="v">{{ emg.address }}</div></div>
-            </div>
+            @if (getEmergency(emp); as emg) {
+              <div class="card-body info-grid">
+                <div class="info-row"><div class="l">Name</div><div class="v">{{ emg.name || '—' }}</div></div>
+                <div class="info-row"><div class="l">Relationship</div><div class="v font-semibold">{{ emg.relationship || '—' }}</div></div>
+                <div class="info-row"><div class="l">Mobile</div><div class="v">@if (emg.phone) { <a [href]="'tel:' + emg.phone" class="text-indigo-600 font-semibold">{{ emg.phone }}</a> } @else { — }</div></div>
+                <div class="info-row"><div class="l">Email</div><div class="v">{{ emg.email || '—' }}</div></div>
+                <div class="info-row col-span-2"><div class="l">Address</div><div class="v">{{ emg.address || '—' }}</div></div>
+              </div>
+            } @else {
+              <div class="card-body py-6 text-center text-xs text-slate-400">
+                No emergency contact added yet.
+              </div>
+            }
           </div>
 
           <!-- Card 6: Documents Snapshot -->
@@ -501,7 +521,7 @@
           <div class="card-body info-grid">
             <div class="info-row">
               <div class="l">Official Phone</div>
-              <div class="v"><a [href]="'tel:' + emp.phone" class="text-indigo-600 font-semibold">{{ emp.phone || '—' }}</a></div>
+              <div class="v">@if (emp.phone) { <a [href]="'tel:' + emp.phone" class="text-indigo-600 font-semibold">{{ emp.phone }}</a> } @else { — }</div>
             </div>
             <div class="info-row">
               <div class="l">Official Email</div>
@@ -509,16 +529,16 @@
             </div>
             <div class="info-row col-span-2">
               <div class="l">Present Address</div>
-              <div class="v">{{ emp.presentAddress || 'House # 24, Road # 6, Dhanmondi, Dhaka' }}</div>
+              <div class="v">{{ emp.presentAddress || '—' }}</div>
             </div>
             <div class="info-row col-span-2">
               <div class="l">Permanent Address</div>
-              <div class="v">{{ emp.permanentAddress || 'Same as Present Address' }}</div>
+              <div class="v">{{ emp.permanentAddress || '—' }}</div>
             </div>
-            <div class="info-row"><div class="l">City</div><div class="v">{{ emp.city || 'Dhaka' }}</div></div>
-            <div class="info-row"><div class="l">District</div><div class="v">{{ emp.district || 'Dhaka' }}</div></div>
-            <div class="info-row"><div class="l">Division</div><div class="v">{{ emp.division || 'Dhaka' }}</div></div>
-            <div class="info-row"><div class="l">Postal Code</div><div class="v">{{ emp.postalCode || '1205' }}</div></div>
+            <div class="info-row"><div class="l">City</div><div class="v">{{ emp.city || '—' }}</div></div>
+            <div class="info-row"><div class="l">District</div><div class="v">{{ emp.district || '—' }}</div></div>
+            <div class="info-row"><div class="l">Division</div><div class="v">{{ emp.division || '—' }}</div></div>
+            <div class="info-row"><div class="l">Postal Code</div><div class="v">{{ emp.postalCode || '—' }}</div></div>
           </div>
         </div>
       }
@@ -836,11 +856,11 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Start Date</label>
-            <input #startDateInput type="date" class="form-input" />
+            <wfm-date-input #startDateInput inputClass="form-input"></wfm-date-input>
           </div>
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">End Date</label>
-            <input #endDateInput type="date" class="form-input" />
+            <wfm-date-input #endDateInput inputClass="form-input"></wfm-date-input>
           </div>
         </div>
         <div>

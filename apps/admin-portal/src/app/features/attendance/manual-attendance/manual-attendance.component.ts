@@ -6,6 +6,7 @@ import { AttendanceService } from '../../../core/services/attendance.service';
 import { EmployeeService } from '../../../core/services/employee.service';
 import { ExportService } from '../../../core/services/export.service';
 import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
+import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 
 export interface ManualEntry {
   id?: string;
@@ -29,7 +30,7 @@ const LOCAL_STORAGE_KEY = 'ic_erp_manual_attendance';
 @Component({
   selector: 'wfm-manual-attendance',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DeleteConfirmModalComponent],
+  imports: [CommonModule, FormsModule, RouterLink, DeleteConfirmModalComponent, DateInputComponent],
   templateUrl: './manual-attendance.component.html',
 })
 export class ManualAttendanceComponent implements OnInit {

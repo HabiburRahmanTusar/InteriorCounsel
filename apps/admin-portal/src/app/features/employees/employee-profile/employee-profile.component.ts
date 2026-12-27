@@ -14,10 +14,12 @@ import { catchError, finalize, takeUntil, tap } from 'rxjs/operators';
 import { ToastrService } from 'ngx-toastr';
 
 import { EmployeeService } from '../../../core/services/employee.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { AttendanceService } from '../../../core/services/attendance.service';
 import { LeaveService, LeaveRequest, LeaveBalance } from '../../../core/services/leave.service';
 import { SalaryService, SalaryOverviewRecord } from '../../../core/services/salary.service';
 import { Employee, EmployeeEducation, EmployeeEmergencyContact, EmployeeDocument } from '../../../core/models/employee.model';
+import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 
 export interface ProfileTab {
   id: string;
@@ -43,7 +45,7 @@ export interface PayslipItem {
   selector: 'wfm-employee-profile',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, DateInputComponent],
   templateUrl: './employee-profile.component.html',
   styleUrls: ['./employee-profile.component.scss'],
 })
@@ -52,11 +54,14 @@ export class EmployeeProfileComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private employeeService = inject(EmployeeService);
+  private authService = inject(AuthService);
   private attendanceService = inject(AttendanceService);
   private leaveService = inject(LeaveService);
   private salaryService = inject(SalaryService);
   private toastr = inject(ToastrService);
   private destroy$ = new Subject<void>();
+
+  readonly isAdmin = computed(() => this.authService.currentRole() === 'admin');
 
   readonly loading = signal(true);
   readonly employee = signal<Employee | null>(null);
@@ -473,33 +478,14 @@ export class EmployeeProfileComponent implements OnInit, OnDestroy {
     if (emp?.education && emp.education.length > 0) {
       return emp.education;
     }
-    return [
-      {
-        degree: 'B.Sc. in Computer Science & Engineering',
-        institution: 'BUET (Bangladesh University of Engineering and Technology)',
-        passingYear: '2021',
-        result: 'CGPA 3.82',
-      },
-      {
-        degree: 'Higher Secondary Certificate (HSC)',
-        institution: 'Dhaka College, Dhaka',
-        passingYear: '2017',
-        result: 'GPA 5.00',
-      },
-    ];
+    return [];
   }
 
-  getEmergency(emp: Employee | null): EmployeeEmergencyContact {
-    if (emp?.emergencyContact?.name) {
+  getEmergency(emp: Employee | null): EmployeeEmergencyContact | null {
+    if (emp?.emergencyContact?.name || emp?.emergencyContact?.phone) {
       return emp.emergencyContact;
     }
-    return {
-      name: emp?.fatherName || 'Md. Rafiqul Islam',
-      relationship: 'Father',
-      phone: emp?.fatherMobile || emp?.phone || '01712-345678',
-      email: 'emergency.contact@domain.com',
-      address: emp?.presentAddress || 'House # 45, Road # 7, Dhanmondi, Dhaka',
-    };
+    return null;
   }
 
   getContractNo(emp: Employee | null): string {

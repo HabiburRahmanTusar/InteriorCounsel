@@ -1,7 +1,22 @@
-<div class="space-y-6 max-w-3xl">
-  <div class="space-y-1">
-    <h1 class="text-2xl font-bold text-slate-900 tracking-tight">My Profile</h1>
-    <p class="text-sm text-slate-500">View your account details and shift assignments</p>
+<div class="space-y-6 max-w-5xl">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="space-y-1">
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">My Profile</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400">
+        Update your personal details and digital signature. Sensitive employment, role, and salary fields can only be edited by Admin.
+      </p>
+    </div>
+    @if (isAdmin() && (profile()?._id || profile()?.id)) {
+      <a
+        [routerLink]="['/employees', profile()?._id || profile()?.id]"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-xs transition shrink-0"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+        </svg>
+        Edit Sensitive Info (Admin)
+      </a>
+    }
   </div>
 
   @if (loading()) {
@@ -13,111 +28,821 @@
       {{ error() }}
     </div>
   } @else {
-    <div class="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+    <!-- CARD 1: Official Account & Employment Info (Admin Managed / Read-Only) -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
       <!-- Banner / Header -->
-      <div class="bg-gradient-to-r from-indigo-500 to-purple-600 h-32 relative">
+      <div class="bg-gradient-to-r from-indigo-500 to-purple-600 h-28 relative">
         <div class="absolute -bottom-10 left-8">
           <div class="w-20 h-20 rounded-2xl bg-white p-1 shadow-md">
-            <div
-              class="w-full h-full bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 font-bold text-3xl"
-            >
+            <div class="w-full h-full bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 font-bold text-3xl">
               {{ userInitial() }}
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Profile Details -->
-      <div class="pt-14 pb-8 px-8 space-y-8">
-        <div
-          class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-5"
-        >
+      <!-- Read-Only Sensitive Account Info -->
+      <div class="pt-14 pb-7 px-6 sm:px-8 space-y-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-5">
           <div>
-            <h2 class="text-xl font-bold text-slate-900">{{ profile()?.name }}</h2>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">{{ profile()?.name }}</h2>
             <p class="text-sm text-slate-500">{{ profile()?.designation || 'Staff Member' }}</p>
           </div>
-          <span
-            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-600 border border-indigo-100 uppercase tracking-wide"
-          >
-            {{ profile()?.role }}
-          </span>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div class="space-y-1">
-            <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-              >Employee ID</span
-            >
-            <span class="text-sm font-semibold text-slate-800">{{ profile()?.employeeId }}</span>
-          </div>
-
-          <div class="space-y-1">
-            <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-              >Email Address</span
-            >
-            <span class="text-sm font-medium text-slate-800">{{ profile()?.email }}</span>
-          </div>
-
-          <div class="space-y-1">
-            <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-              >Phone Number</span
-            >
-            <span class="text-sm font-medium text-slate-800">{{
-              profile()?.phone || 'Not provided'
-            }}</span>
-          </div>
-
-          <div class="space-y-1">
-            <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider"
-              >Status</span
-            >
-            <span
-              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100 capitalize"
-            >
-              {{ profile()?.status }}
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              Admin Managed (Read-Only)
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-600 border border-indigo-100 uppercase tracking-wide">
+              {{ profile()?.role }}
             </span>
           </div>
         </div>
 
-        <!-- Shift Information -->
-        <div class="border-t border-slate-100 pt-6 space-y-4">
-          <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee ID</span>
+            <span class="text-sm font-bold text-slate-800 dark:text-slate-100 font-mono">{{ profile()?.employeeId || '—' }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Official Name</span>
+            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ profile()?.name || '—' }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Official Email</span>
+            <span class="text-sm font-medium text-slate-800 dark:text-slate-100 break-all">{{ profile()?.email || '—' }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Account Status</span>
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize"
+              [class.bg-emerald-50]="profile()?.status === 'active'"
+              [class.text-emerald-700]="profile()?.status === 'active'"
+              [class.border]="true"
+              [class.border-emerald-200]="profile()?.status === 'active'"
+              [class.bg-rose-50]="profile()?.status !== 'active'"
+              [class.text-rose-700]="profile()?.status !== 'active'"
+              [class.border-rose-200]="profile()?.status !== 'active'"
+            >
+              {{ profile()?.status || 'active' }}
+            </span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Designation</span>
+            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ profile()?.designation || '—' }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Department</span>
+            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ profile()?.department || '—' }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Work Location</span>
+            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ profile()?.workLocation || 'Dhaka HQ' }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Employee Type</span>
+            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ getEmployeeTypeLabel() }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Joining Date</span>
+            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ formatDisplayDate(profile()?.joiningDate) }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Reports To</span>
+            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ getReportsToLabel() }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Current Gross Salary</span>
+            <span class="text-sm font-bold text-amber-700">{{ money(profile()?.salary) }}</span>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Leave Quota / Target Hrs</span>
+            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {{ profile()?.yearlyLeaveAllowance ?? 20 }} days / {{ profile()?.monthlyTargetHours ?? 208 }} hrs
+            </span>
+          </div>
+        </div>
+
+        <!-- Shift Information (Read-Only) -->
+        <div class="border-t border-slate-100 dark:border-slate-800 pt-5 space-y-3">
+          <h3 class="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
             Work Shift Assignment
           </h3>
 
           @if (profile()?.shiftId) {
-            <div
-              class="bg-slate-50 border border-slate-100 rounded-xl p-4 flex flex-col sm:flex-row justify-between gap-4"
-            >
+            <div class="bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row justify-between gap-4">
               <div>
-                <h4 class="text-sm font-bold text-slate-800">{{ getShift()?.name }}</h4>
+                <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ getShift()?.name }}</h4>
                 <p class="text-xs text-slate-500 mt-0.5">
                   Grace Period: {{ getShift()?.gracePeriod }} minutes
                 </p>
               </div>
               <div class="flex items-center gap-2">
-                <span
-                  class="text-sm font-semibold text-slate-700 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1"
-                >
+                <span class="text-sm font-semibold text-slate-700 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1">
                   {{ formatTime(getShift()?.startTime) }}
                 </span>
                 <span class="text-slate-400 text-xs">—</span>
-                <span
-                  class="text-sm font-semibold text-slate-700 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1"
-                >
+                <span class="text-sm font-semibold text-slate-700 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1">
                   {{ formatTime(getShift()?.endTime) }}
                 </span>
               </div>
             </div>
           } @else {
-            <div
-              class="bg-amber-50 border border-amber-100 text-amber-800 rounded-xl p-4 text-xs font-medium"
-            >
+            <div class="bg-amber-50 border border-amber-100 text-amber-800 rounded-xl p-4 text-xs font-medium">
               No shift assigned yet. Please contact HR or your manager.
             </div>
           }
         </div>
       </div>
+    </div>
+
+    <!-- CARD 2: Editable Personal & Contact Details -->
+    <form (ngSubmit)="saveProfile()" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm p-6 sm:p-8 space-y-7">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Personal &amp; Contact Details</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            You can update your personal details below. Sensitive HR, role, and salary fields can only be edited by Admin.
+          </p>
+        </div>
+        <button
+          type="submit"
+          [disabled]="savingProfile()"
+          class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-60 shrink-0"
+        >
+          {{ savingProfile() ? 'Saving...' : 'Save Profile Changes' }}
+        </button>
+      </div>
+
+      <!-- Subsection A: Personal & Identity -->
+      <div class="space-y-4">
+        <h3 class="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Personal &amp; Identity</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Mobile Number</label>
+            <input
+              type="tel"
+              name="phone"
+              [(ngModel)]="editModel.phone"
+              placeholder="017XXXXXXXX"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Date of Birth</label>
+            <wfm-date-input
+              name="dob"
+              [(ngModel)]="editModel.dob"
+              inputClass="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            ></wfm-date-input>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Gender</label>
+            <select
+              name="gender"
+              [(ngModel)]="editModel.gender"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            >
+              <option value="">Select...</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Blood Group</label>
+            <select
+              name="bloodGroup"
+              [(ngModel)]="editModel.bloodGroup"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            >
+              <option value="">Select...</option>
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B-">B-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Marital Status</label>
+            <select
+              name="maritalStatus"
+              [(ngModel)]="editModel.maritalStatus"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            >
+              <option value="">Select...</option>
+              <option value="Single">Single</option>
+              <option value="Married">Married</option>
+              <option value="Divorced">Divorced</option>
+              <option value="Widowed">Widowed</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">NID No.</label>
+            <input
+              type="text"
+              name="nid"
+              [(ngModel)]="editModel.nid"
+              placeholder="National ID Number"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Passport No.</label>
+            <input
+              type="text"
+              name="passport"
+              [(ngModel)]="editModel.passport"
+              placeholder="Passport Number"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Religion</label>
+            <input
+              type="text"
+              name="religion"
+              [(ngModel)]="editModel.religion"
+              placeholder="e.g. Islam"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Nationality</label>
+            <input
+              type="text"
+              name="nationality"
+              [(ngModel)]="editModel.nationality"
+              placeholder="e.g. Bangladeshi"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-3">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Previous Experience</label>
+            <input
+              type="text"
+              name="previousExperience"
+              [(ngModel)]="editModel.previousExperience"
+              placeholder="e.g. 3 Years at Studio XYZ"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Subsection B: Family Information -->
+      <div class="border-t border-slate-100 dark:border-slate-800 pt-6 space-y-4">
+        <h3 class="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Family Information</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Father's Name</label>
+            <input
+              type="text"
+              name="fatherName"
+              [(ngModel)]="editModel.fatherName"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Father's Mobile</label>
+            <input
+              type="tel"
+              name="fatherMobile"
+              [(ngModel)]="editModel.fatherMobile"
+              placeholder="01XXXXXXXXX"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Mother's Name</label>
+            <input
+              type="text"
+              name="motherName"
+              [(ngModel)]="editModel.motherName"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Mother's Mobile</label>
+            <input
+              type="tel"
+              name="motherMobile"
+              [(ngModel)]="editModel.motherMobile"
+              placeholder="01XXXXXXXXX"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Spouse's Name</label>
+            <input
+              type="text"
+              name="spouseName"
+              [(ngModel)]="editModel.spouseName"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Spouse's Mobile</label>
+            <input
+              type="tel"
+              name="spouseMobile"
+              [(ngModel)]="editModel.spouseMobile"
+              placeholder="01XXXXXXXXX"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none"
+            />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-3">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Dependent Children (comma-separated)</label>
+            <input
+              type="text"
+              name="childrenNamesText"
+              [(ngModel)]="editModel.childrenNamesText"
+              placeholder="e.g. Ayesha, Arman"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Subsection C: Present & Permanent Address -->
+      <div class="border-t border-slate-100 dark:border-slate-800 pt-6 space-y-4">
+        <h3 class="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Present &amp; Permanent Address</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="sm:col-span-2 lg:col-span-4">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Present Address</label>
+            <input
+              type="text"
+              name="presentAddress"
+              [(ngModel)]="editModel.presentAddress"
+              placeholder="House, Road, Area"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Permanent Address</label>
+            <input
+              type="text"
+              name="permanentAddress"
+              [(ngModel)]="editModel.permanentAddress"
+              placeholder="Village/House, Post Office, Upazila"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">City</label>
+            <input
+              type="text"
+              name="city"
+              [(ngModel)]="editModel.city"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">District</label>
+            <input
+              type="text"
+              name="district"
+              [(ngModel)]="editModel.district"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Division</label>
+            <input
+              type="text"
+              name="division"
+              [(ngModel)]="editModel.division"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Postal Code</label>
+            <input
+              type="text"
+              name="postalCode"
+              [(ngModel)]="editModel.postalCode"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Subsection D: Emergency Contact -->
+      <div class="border-t border-slate-100 dark:border-slate-800 pt-6 space-y-4">
+        <h3 class="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Emergency Contact</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Contact Name</label>
+            <input
+              type="text"
+              name="emgName"
+              [(ngModel)]="editModel.emergencyContact.name"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Relationship</label>
+            <input
+              type="text"
+              name="emgRel"
+              [(ngModel)]="editModel.emergencyContact.relationship"
+              placeholder="e.g. Father, Spouse"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Phone</label>
+            <input
+              type="tel"
+              name="emgPhone"
+              [(ngModel)]="editModel.emergencyContact.phone"
+              placeholder="01XXXXXXXXX"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Email</label>
+            <input
+              type="email"
+              name="emgEmail"
+              [(ngModel)]="editModel.emergencyContact.email"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4">
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Address</label>
+            <input
+              type="text"
+              name="emgAddress"
+              [(ngModel)]="editModel.emergencyContact.address"
+              class="w-full border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Subsection E: Education History -->
+      <div class="border-t border-slate-100 dark:border-slate-800 pt-6 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Education History</h3>
+          <button
+            type="button"
+            (click)="addEducationRow()"
+            class="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition cursor-pointer"
+          >
+            + Add Education
+          </button>
+        </div>
+
+        @if (editModel.education.length === 0) {
+          <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-5 text-center text-xs text-slate-400">
+            No education records added yet. Click "+ Add Education" to add one.
+          </div>
+        } @else {
+          <div class="space-y-3">
+            @for (edu of editModel.education; track $index; let i = $index) {
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 items-end">
+                <div class="sm:col-span-3">
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Degree</label>
+                  <input
+                    type="text"
+                    [name]="'eduDegree' + i"
+                    [(ngModel)]="edu.degree"
+                    placeholder="e.g. B.Sc. / HSC"
+                    class="w-full border border-slate-200 bg-white focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                  />
+                </div>
+                <div class="sm:col-span-4">
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Institution</label>
+                  <input
+                    type="text"
+                    [name]="'eduInst' + i"
+                    [(ngModel)]="edu.institution"
+                    placeholder="University / College Name"
+                    class="w-full border border-slate-200 bg-white focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                  />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Passing Year</label>
+                  <input
+                    type="text"
+                    [name]="'eduYear' + i"
+                    [(ngModel)]="edu.passingYear"
+                    placeholder="2021"
+                    class="w-full border border-slate-200 bg-white focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                  />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Result</label>
+                  <input
+                    type="text"
+                    [name]="'eduResult' + i"
+                    [(ngModel)]="edu.result"
+                    placeholder="CGPA / GPA"
+                    class="w-full border border-slate-200 bg-white focus:border-amber-500 rounded-lg px-3 py-2 text-xs outline-none"
+                  />
+                </div>
+                <div class="sm:col-span-1 flex justify-end">
+                  <button
+                    type="button"
+                    (click)="removeEducationRow(i)"
+                    class="px-2.5 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition cursor-pointer"
+                    title="Remove row"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
+        <button
+          type="submit"
+          [disabled]="savingProfile()"
+          class="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-60"
+        >
+          {{ savingProfile() ? 'Saving...' : 'Save Profile Changes' }}
+        </button>
+      </div>
+    </form>
+
+    <!-- CARD 3: Authorized Digital Signature -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm p-6 sm:p-8 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+            Authorized Digital Signature
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Upload your signature to automatically appear on invoices and official documents.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <input
+            #profileSigInput
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            class="hidden"
+            (change)="onSignatureSelected($event)"
+          />
+          <button
+            type="button"
+            (click)="profileSigInput.click()"
+            [disabled]="uploadingSignature()"
+            class="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+          >
+            {{
+              uploadingSignature()
+                ? 'Saving...'
+                : profile()?.signatureUrl
+                  ? 'Change Signature'
+                  : 'Upload Signature'
+            }}
+          </button>
+          @if (profile()?.signatureUrl) {
+            <button
+              type="button"
+              (click)="removeSignature()"
+              [disabled]="uploadingSignature()"
+              class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+            >
+              Remove Signature
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-5 flex flex-col items-center justify-center min-h-[120px]">
+        @if (profile()?.signatureUrl) {
+          <div class="w-52 flex flex-col items-center">
+            <div class="h-14 w-full flex items-end justify-center pb-1">
+              <img
+                [src]="profile()?.signatureUrl"
+                alt="My Authorized Signature"
+                class="max-h-14 max-w-[200px] w-auto object-contain select-none"
+                style="mix-blend-mode: multiply;"
+              />
+            </div>
+            <div class="w-full border-t border-slate-700 text-center text-[11px] italic text-slate-600 pt-1 font-medium">
+              Authorized Signature
+            </div>
+          </div>
+        } @else {
+          <span class="text-xs font-medium text-slate-400">
+            No signature uploaded yet. Transparent PNG or clean white-paper photo recommended.
+          </span>
+        }
+      </div>
+    </div>
+
+    <!-- CARD 4: Two-Factor Authentication (2FA) -->
+    <div
+      id="two-factor-section"
+      [class.ring-2]="highlightTwoFactor()"
+      [class.ring-amber-400]="highlightTwoFactor()"
+      class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm p-6 sm:p-8 space-y-5 transition-shadow duration-300"
+    >
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+              Two-Factor Authentication (2FA)
+            </h3>
+            @if (profile()?.twoFactorEnabled) {
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Enabled
+              </span>
+            } @else {
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                Not Enabled
+              </span>
+            }
+          </div>
+          <p class="text-xs text-slate-500 mt-1">
+            Protect your account with a 6-digit TOTP code from Google Authenticator, Authy, or Microsoft Authenticator.
+          </p>
+        </div>
+
+        @if (!profile()?.twoFactorEnabled && !twoFactorSetupData()) {
+          <button
+            type="button"
+            (click)="startTwoFactorSetup()"
+            [disabled]="twoFactorLoading()"
+            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-60 shrink-0"
+          >
+            {{ twoFactorLoading() ? 'Preparing...' : 'Enable 2FA (Authenticator App)' }}
+          </button>
+        } @else if (profile()?.twoFactorEnabled && !showDisableTwoFactor()) {
+          <button
+            type="button"
+            (click)="showDisableTwoFactor.set(true)"
+            class="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition cursor-pointer shrink-0"
+          >
+            Disable 2FA
+          </button>
+        }
+      </div>
+
+      <!-- Backup Codes Alert (shown once right after activation) -->
+      @if (twoFactorBackupCodes(); as codes) {
+        <div class="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold text-amber-900 uppercase tracking-wider">Save Your One-Time Backup Codes</h4>
+              <p class="text-[11px] text-amber-800 mt-0.5">
+                Store these codes somewhere safe. Each code can be used once if you lose access to your authenticator app.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                (click)="copyAllBackupCodes()"
+                class="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer"
+              >
+                Copy All Codes
+              </button>
+              <button
+                type="button"
+                (click)="twoFactorBackupCodes.set(null)"
+                class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 cursor-pointer"
+              >
+                I Saved Them
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            @for (c of codes; track c) {
+              <div class="bg-white border border-amber-200 rounded-lg py-2 px-3 text-center font-mono text-xs font-bold text-slate-800">
+                {{ c }}
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Setup QR & Verification Step -->
+      @if (twoFactorSetupData(); as setup) {
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-5 grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+          <div class="flex flex-col items-center gap-2">
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs">
+              <img
+                [src]="getTwoFactorQrUrl(setup.otpauthUrl)"
+                alt="2FA QR Code"
+                class="w-44 h-44 object-contain"
+              />
+            </div>
+            <span class="text-[11px] text-slate-500">Scan with Authenticator App</span>
+          </div>
+
+          <div class="md:col-span-2 space-y-4">
+            <div class="space-y-1.5">
+              <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Or enter this secret key manually
+              </label>
+              <div class="flex items-center gap-2">
+                <code class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono font-bold text-slate-800 break-all">
+                  {{ setup.secret }}
+                </code>
+                <button
+                  type="button"
+                  (click)="copyTwoFactorSecret(setup.secret)"
+                  class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                Enter 6-Digit Verification Code
+              </label>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  name="twoFactorVerifyCode"
+                  [(ngModel)]="twoFactorVerifyCode"
+                  maxlength="6"
+                  placeholder="000000"
+                  class="flex-1 border border-slate-200 bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono tracking-widest outline-none"
+                />
+                <button
+                  type="button"
+                  (click)="confirmEnableTwoFactor()"
+                  [disabled]="twoFactorLoading()"
+                  class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                >
+                  {{ twoFactorLoading() ? 'Verifying...' : 'Verify & Activate 2FA' }}
+                </button>
+                <button
+                  type="button"
+                  (click)="cancelTwoFactorSetup()"
+                  class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Disable 2FA Confirmation Form -->
+      @if (profile()?.twoFactorEnabled && showDisableTwoFactor()) {
+        <div class="rounded-xl border border-rose-200 bg-rose-50/60 p-5 space-y-4">
+          <div class="text-xs font-semibold text-rose-800">
+            Confirm your current password and a valid 6-digit authenticator code (or backup code) to disable 2FA.
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-rose-700 uppercase tracking-wider mb-1">Current Password</label>
+              <input
+                type="password"
+                name="twoFactorDisablePassword"
+                [(ngModel)]="twoFactorDisablePassword"
+                placeholder="Enter current password"
+                class="w-full border border-rose-200 bg-white focus:border-rose-500 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-rose-700 uppercase tracking-wider mb-1">2FA / Backup Code</label>
+              <input
+                type="text"
+                name="twoFactorDisableCode"
+                [(ngModel)]="twoFactorDisableCode"
+                placeholder="123456 or XXXX-XXXX"
+                class="w-full border border-rose-200 bg-white focus:border-rose-500 rounded-xl px-3.5 py-2.5 text-sm font-mono outline-none"
+              />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              (click)="showDisableTwoFactor.set(false)"
+              class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              (click)="confirmDisableTwoFactor()"
+              [disabled]="twoFactorLoading()"
+              class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              {{ twoFactorLoading() ? 'Disabling...' : 'Confirm Disable 2FA' }}
+            </button>
+          </div>
+        </div>
+      }
     </div>
   }
 </div>

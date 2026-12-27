@@ -75,13 +75,12 @@
         <!-- Date Picker -->
         <div>
           <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Date *</label>
-          <input
-            type="date"
+          <wfm-date-input
             [(ngModel)]="selectedDate"
             [max]="todayIso"
-            (change)="onSelectionChange()"
-            class="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
-          />
+            (valueChange)="onSelectionChange()"
+            inputClass="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:border-amber-500 focus:outline-none"
+          ></wfm-date-input>
         </div>
 
         <!-- Check-in & Check-out Row -->

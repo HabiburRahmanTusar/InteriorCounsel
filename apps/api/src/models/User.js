@@ -11,6 +11,7 @@ const USER_STATUSES = ['active', 'inactive'];
 const userSchema = new mongoose.Schema(
   {
     employeeId: { type: String, required: true, unique: true, uppercase: true, trim: true },
+    username: { type: String, trim: true, lowercase: true, sparse: true, unique: true },
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true, select: false },
@@ -43,7 +44,36 @@ const userSchema = new mongoose.Schema(
     status: { type: String, enum: USER_STATUSES, default: 'active' },
     employeeType: { type: mongoose.Schema.Types.ObjectId, ref: 'EmployeeType' },
     reportsTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    signatureUrl: { type: String, trim: true, default: '' },
+    twoFactorEnabled: { type: Boolean, default: false },
+    twoFactorSecret: { type: String, select: false, default: '' },
+    twoFactorTempSecret: { type: String, select: false, default: '' },
+    twoFactorBackupCodes: { type: [String], select: false, default: [] },
+    twoFactorEnabledAt: { type: Date },
     // Extended employee information from HR custom logic
+    dob: { type: String, trim: true, default: '' },
+    gender: { type: String, trim: true, default: '' },
+    bloodGroup: { type: String, trim: true, default: '' },
+    nid: { type: String, trim: true, default: '' },
+    passport: { type: String, trim: true, default: '' },
+    maritalStatus: { type: String, trim: true, default: '' },
+    spouseName: { type: String, trim: true, default: '' },
+    religion: { type: String, trim: true, default: '' },
+    nationality: { type: String, trim: true, default: '' },
+    city: { type: String, trim: true, default: '' },
+    district: { type: String, trim: true, default: '' },
+    division: { type: String, trim: true, default: '' },
+    postalCode: { type: String, trim: true, default: '' },
+    previousExperience: { type: String, trim: true, default: '' },
+    supervisor: { type: String, trim: true, default: '' },
+    grade: { type: String, trim: true, default: '' },
+    workLocation: { type: String, trim: true, default: '' },
+    section: { type: String, trim: true, default: '' },
+    jobType: { type: String, trim: true, default: '' },
+    probationPeriod: { type: String, trim: true, default: '' },
+    confirmationDate: { type: String, trim: true, default: '' },
+    contractNo: { type: String, trim: true, default: '' },
+    recruitmentSource: { type: String, trim: true, default: '' },
     fatherName: { type: String, trim: true },
     fatherMobile: { type: String, trim: true },
     motherName: { type: String, trim: true },
@@ -137,6 +167,9 @@ userSchema.methods.comparePassword = function comparePassword(candidate) {
 userSchema.methods.toSafeJSON = function toSafeJSON() {
   const obj = this.toObject();
   delete obj.password;
+  delete obj.twoFactorSecret;
+  delete obj.twoFactorTempSecret;
+  delete obj.twoFactorBackupCodes;
   return obj;
 };
 

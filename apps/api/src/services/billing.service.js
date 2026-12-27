@@ -163,7 +163,7 @@ exports.listBills = async ({ search, customerId, salespersonId, paymentState, st
   const [bills, total] = await Promise.all([
     Bill.find(query)
       .populate('customerId', 'name companyName phone address siteAddress billingAddress')
-      .populate('salespersonId', 'name employeeId')
+      .populate('salespersonId', 'name employeeId signatureUrl')
       .sort({ date: -1, createdAt: -1 })
       .skip(skip)
       .limit(Number(limit)),
@@ -214,7 +214,7 @@ exports.listBills = async ({ search, customerId, salespersonId, paymentState, st
 exports.getBillById = async (id) => {
   const bill = await Bill.findById(id)
     .populate('customerId')
-    .populate('salespersonId', 'name email employeeId phone');
+    .populate('salespersonId', 'name email employeeId phone signatureUrl');
 
   if (!bill) {
     const error = new Error('Bill not found');

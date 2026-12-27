@@ -7,6 +7,7 @@ import { EmployeeService } from '../../../core/services/employee.service';
 import { ExportService } from '../../../core/services/export.service';
 import { isValidBdMobile, MOBILE_ERROR_MESSAGE } from '../../../core/utils/mobile-validation.util';
 import { DeleteConfirmModalComponent } from '../../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
+import { DateInputComponent } from '../../../shared/components/date-input/date-input.component';
 
 export function takaInWords(n: number): string {
   n = Math.round(Math.abs(n || 0));
@@ -35,7 +36,7 @@ export function takaInWords(n: number): string {
 @Component({
   selector: 'wfm-billing',
   standalone: true,
-  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent],
+  imports: [CommonModule, FormsModule, DeleteConfirmModalComponent, DateInputComponent],
   templateUrl: './billing.component.html',
 })
 export class BillingComponent implements OnInit {
@@ -56,6 +57,8 @@ export class BillingComponent implements OnInit {
   readonly clients = signal<any[]>([]);
   readonly suppliers = signal<any[]>([]);
   readonly products = signal<any[]>([]);
+  readonly employeesList = signal<any[]>([]);
+  readonly currentUserProfile = signal<any | null>(null);
   readonly salespersons = signal<string[]>(['tusar', 'Abdul Ahad Khan', 'Mahmudul Hasan']);
   readonly activeBillSubTab = signal<'payments' | 'cashout' | 'vendorinfo'>('payments');
   readonly loading = signal(false);
@@ -170,6 +173,14 @@ export class BillingComponent implements OnInit {
     this.loadSuppliers();
     this.loadEmployees();
     this.loadProducts();
+    this.loadCurrentUserProfile();
+  }
+
+  loadCurrentUserProfile() {
+    this.authService.getMe().subscribe({
+      next: (u) => this.currentUserProfile.set(u),
+      error: () => {},
+    });
   }
 
   loadProducts() {
@@ -229,9 +240,11 @@ export class BillingComponent implements OnInit {
   }
 
   loadEmployees() {
-    this.employeeService.list({ limit: 100 }).subscribe({
+    this.employeeService.list({ limit: 500 }).subscribe({
       next: (res) => {
-        const names = (res.data || []).map((e: any) => e.name).filter(Boolean);
+        const list = res.data || [];
+        this.employeesList.set(list);
+        const names = list.map((e: any) => e.name).filter(Boolean);
         const set = new Set([...this.salespersons(), ...names]);
         this.salespersons.set(Array.from(set));
       },
@@ -1533,6 +1546,34 @@ export class BillingComponent implements OnInit {
       return String(inv.salespersonId.name).trim();
     }
     return '—';
+  }
+
+  getInvoiceAuthorizedSignature(invoice: any): string {
+    if (invoice?.salespersonId && typeof invoice.salespersonId === 'object' && invoice.salespersonId.signatureUrl) {
+      return invoice.salespersonId.signatureUrl;
+    }
+
+    const spId = typeof invoice?.salespersonId === 'string'
+      ? invoice.salespersonId
+      : invoice?.salespersonId?._id;
+    if (spId) {
+      const empById = this.employeesList().find((e: any) => (e._id || e.id) === spId);
+      if (empById?.signatureUrl) {
+        return empById.signatureUrl;
+      }
+    }
+
+    const spName = this.getInvoiceSalesperson(invoice).trim().toLowerCase();
+    if (spName && spName !== '—') {
+      const empByName = this.employeesList().find(
+        (e: any) => (e.name || '').trim().toLowerCase() === spName
+      );
+      if (empByName?.signatureUrl) {
+        return empByName.signatureUrl;
+      }
+    }
+
+    return this.currentUserProfile()?.signatureUrl || '';
   }
 
   exportBillsExcel() {

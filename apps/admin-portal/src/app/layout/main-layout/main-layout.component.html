@@ -1,6 +1,6 @@
-<div class="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 relative transition-colors duration-200">
+<div class="app-shell-root flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 relative transition-colors duration-200 print:block print:h-auto print:overflow-visible print:bg-white">
   <!-- Desktop Sidebar -->
-  <aside class="w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hidden md:flex flex-col transition-colors duration-200">
+  <aside class="w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hidden md:flex flex-col transition-colors duration-200 print:hidden">
     <wfm-sidebar class="h-full"></wfm-sidebar>
   </aside>
 
@@ -9,25 +9,25 @@
     <!-- Backdrop overlay -->
     <div 
       (click)="toggleSidebar()"
-      class="md:hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 transition-opacity duration-300 animate-in fade-in"
+      class="md:hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 transition-opacity duration-300 animate-in fade-in print:hidden"
     ></div>
 
     <!-- Sliding Sidebar Drawer -->
     <aside 
-      class="md:hidden fixed inset-y-0 left-0 w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-50 flex flex-col transition-transform duration-300 animate-in slide-in-from-left"
+      class="md:hidden fixed inset-y-0 left-0 w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-50 flex flex-col transition-transform duration-300 animate-in slide-in-from-left print:hidden"
     >
       <wfm-sidebar class="h-full" (click)="toggleSidebar()"></wfm-sidebar>
     </aside>
   }
 
   <!-- Main container -->
-  <div class="flex-1 flex flex-col overflow-hidden">
+  <div class="app-shell-content flex-1 flex flex-col overflow-hidden print:block print:overflow-visible print:h-auto">
     <!-- Header -->
-    <wfm-header (toggleSidebar)="toggleSidebar()"></wfm-header>
+    <wfm-header class="print:hidden" (toggleSidebar)="toggleSidebar()"></wfm-header>
 
     <!-- Client Presentation Mode Active Notice Bar -->
     @if (themeService.presentationMode()) {
-      <div class="bg-amber-500/10 dark:bg-amber-950/40 border-b border-amber-500/20 px-6 py-2 flex items-center justify-between text-xs text-amber-800 dark:text-amber-300 shrink-0">
+      <div class="bg-amber-500/10 dark:bg-amber-950/40 border-b border-amber-500/20 px-6 py-2 flex items-center justify-between text-xs text-amber-800 dark:text-amber-300 shrink-0 print:hidden">
         <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
           <span class="font-bold">Client Presentation Mode Active</span>
@@ -44,7 +44,7 @@
     }
 
     <!-- Main content area -->
-    <main class="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-slate-50 dark:bg-slate-950 transition-colors duration-200">
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-slate-50 dark:bg-slate-950 transition-colors duration-200 print:p-0 print:overflow-visible print:h-auto print:bg-white">
       <router-outlet></router-outlet>
     </main>
   </div>
@@ -56,7 +56,7 @@
   <wfm-quick-tools-drawer></wfm-quick-tools-drawer>
 
   <!-- Floating Quick Actions Speed Dial (Bottom Right) -->
-  <div class="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2 select-none">
+  <div class="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2 select-none print:hidden">
     @if (speedDialOpen()) {
       <!-- Speed Dial Options -->
       <div class="flex flex-col items-end gap-2 mb-1 animate-in fade-in slide-in-from-bottom-2 duration-150">

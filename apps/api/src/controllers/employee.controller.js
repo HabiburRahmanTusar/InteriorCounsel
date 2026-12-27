@@ -45,7 +45,7 @@ exports.create = async (req, res, next) => {
 
 exports.update = async (req, res, next) => {
   try {
-    const data = await employeeService.update(req.params.id, req.body);
+    const data = await employeeService.update(req.params.id, req.body, req.user?.role);
     return apiResponse.ok(res, data, 'Employee updated successfully');
   } catch (err) {
     return next(err);
@@ -75,6 +75,15 @@ exports.updateSalaryStructure = async (req, res, next) => {
   try {
     const data = await employeeService.updateSalaryStructure(req.params.id, req.body);
     return apiResponse.ok(res, data, 'Salary structure updated successfully');
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.resetTwoFactor = async (req, res, next) => {
+  try {
+    const data = await employeeService.resetTwoFactor(req.params.id);
+    return apiResponse.ok(res, data, 'Employee 2FA has been reset');
   } catch (err) {
     return next(err);
   }

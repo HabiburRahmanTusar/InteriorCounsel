@@ -18,12 +18,13 @@ import { EmployeeService } from '../../core/services/employee.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ExportService } from '../../core/services/export.service';
 import { DeleteConfirmModalComponent } from '../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
+import { DateInputComponent } from '../../shared/components/date-input/date-input.component';
 
 @Component({
   selector: 'wfm-leave-requests',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, RouterLink, RouterLinkActive, DeleteConfirmModalComponent],
+  imports: [CommonModule, FormsModule, RouterLink, RouterLinkActive, DeleteConfirmModalComponent, DateInputComponent],
   templateUrl: './requests.component.html',
 })
 export class LeaveRequestsComponent implements OnInit, OnDestroy {

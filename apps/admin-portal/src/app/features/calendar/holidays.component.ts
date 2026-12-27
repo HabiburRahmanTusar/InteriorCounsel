@@ -4,12 +4,13 @@ import { catchError, finalize, tap, takeUntil } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { CalendarService, HolidayRecord } from '../../core/services/calendar.service';
 import { DeleteConfirmModalComponent } from '../../shared/components/delete-confirm-modal/delete-confirm-modal.component';
+import { DateInputComponent } from '../../shared/components/date-input/date-input.component';
 
 @Component({
   selector: 'wfm-holidays-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DeleteConfirmModalComponent],
+  imports: [DeleteConfirmModalComponent, DateInputComponent],
   templateUrl: './holidays.component.html',
 })
 export class HolidaysSettingsComponent implements OnDestroy {

@@ -11,11 +11,12 @@ import {
   HolidayRecord,
 } from '../../core/services/calendar.service';
 import { LeaveBalance, LeaveRequest } from '../../core/services/leave.service';
+import { DateInputComponent } from '../../shared/components/date-input/date-input.component';
 
 @Component({
   selector: 'app-my-leaves',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DateInputComponent],
   templateUrl: './my-leaves.component.html',
 })
 export class MyLeavesComponent implements OnInit, OnDestroy {

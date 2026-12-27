@@ -78,22 +78,112 @@ exports.create = async function create(payload) {
     }
   }
 
-  // Set the password to the employee ID or default
-  if (!payload.password) {
-    payload.password = payload.employeeId || 'Attendly@123';
+  // Handle optional username (unique when provided)
+  if (payload.username && payload.username.trim()) {
+    payload.username = payload.username.trim().toLowerCase();
+    const uExists = await User.findOne({ username: payload.username });
+    if (uExists) {
+      const error = new Error(`Username "${payload.username}" is already taken`);
+      error.status = 400;
+      throw error;
+    }
+  } else {
+    delete payload.username;
   }
+
+  // Set the password to the provided password, employee ID, or default
+  const plainPassword =
+    payload.password && String(payload.password).trim()
+      ? String(payload.password).trim()
+      : payload.employeeId || 'Attendly@123';
+  payload.password = plainPassword;
 
   const user = await User.create(payload);
   leavePolicyService.syncEmployeeBalance(user._id, new Date().getFullYear()).catch(() => {});
-  return user.toSafeJSON();
+  return { ...user.toSafeJSON(), initialPassword: plainPassword };
 };
 
-exports.update = async function update(id, payload) {
+const SENSITIVE_FIELDS = [
+  'employeeId',
+  'username',
+  'twoFactorEnabled',
+  'name',
+  'email',
+  'role',
+  'customMenus',
+  'status',
+  'password',
+  'salary',
+  'salaryStructure',
+  'designation',
+  'department',
+  'shiftId',
+  'employeeType',
+  'reportsTo',
+  'joiningDate',
+  'resignationDate',
+  'yearlyLeaveAllowance',
+  'monthlyTargetHours',
+  'hourlyDeductionEnabled',
+  'unusedLeaveEncashmentEnabled',
+  'excessLeaveDeductionEnabled',
+  'attendanceDeductionDays',
+  'grade',
+  'workLocation',
+  'section',
+  'jobType',
+  'probationPeriod',
+  'confirmationDate',
+  'contractNo',
+  'recruitmentSource',
+  'supervisor',
+];
+
+function isSensitiveFieldChanged(user, field, nextVal) {
+  if (field === 'password') {
+    return Boolean(nextVal && String(nextVal).trim());
+  }
+  const currVal = user[field];
+  if (field === 'salaryStructure') {
+    if (!nextVal || typeof nextVal !== 'object') return false;
+    const keys = ['basic', 'houseRent', 'medical', 'transport', 'food', 'otherAllowance', 'providentFund', 'tax'];
+    return keys.some((k) => nextVal[k] !== undefined && Number(nextVal[k]) !== Number(currVal?.[k] || 0));
+  }
+  if (field === 'joiningDate' || field === 'resignationDate') {
+    const currStr = currVal ? new Date(currVal).toISOString().slice(0, 10) : '';
+    const nextStr = nextVal ? new Date(nextVal).toISOString().slice(0, 10) : '';
+    return currStr !== nextStr;
+  }
+  if (field === 'shiftId' || field === 'employeeType' || field === 'reportsTo') {
+    return String(currVal || '') !== String(nextVal || '');
+  }
+  if (typeof currVal === 'boolean') {
+    return Boolean(nextVal) !== currVal;
+  }
+  if (typeof currVal === 'number') {
+    return Number(nextVal) !== currVal;
+  }
+  return String(currVal ?? '') !== String(nextVal ?? '');
+}
+
+exports.update = async function update(id, payload, actorRole) {
   const user = await User.findById(id);
   if (!user) {
     const error = new Error('User not found');
     error.status = 404;
     throw error;
+  }
+
+  if (actorRole && actorRole !== 'admin') {
+    const attempted = SENSITIVE_FIELDS.filter(
+      (field) => payload[field] !== undefined && isSensitiveFieldChanged(user, field, payload[field]),
+    );
+    if (attempted.length > 0) {
+      const error = new Error('Only Admin can edit sensitive employee data');
+      error.status = 403;
+      error.statusCode = 403;
+      throw error;
+    }
   }
 
   if (payload.email && payload.email !== user.email) {
@@ -114,7 +204,39 @@ exports.update = async function update(id, payload) {
     }
   }
 
+  if (payload.username !== undefined) {
+    const cleanUsername = payload.username ? String(payload.username).trim().toLowerCase() : '';
+    if (!cleanUsername) {
+      user.username = undefined;
+      delete payload.username;
+    } else if (cleanUsername !== user.username) {
+      const exists = await User.findOne({ username: cleanUsername, _id: { $ne: user._id } });
+      if (exists) {
+        const error = new Error('Username is already taken');
+        error.status = 400;
+        throw error;
+      }
+      payload.username = cleanUsername;
+    }
+  }
+
   Object.assign(user, payload);
+  await user.save();
+  return user.toSafeJSON();
+};
+
+exports.resetTwoFactor = async function resetTwoFactor(id) {
+  const user = await User.findById(id);
+  if (!user) {
+    const error = new Error('User not found');
+    error.status = 404;
+    throw error;
+  }
+  user.twoFactorEnabled = false;
+  user.twoFactorSecret = '';
+  user.twoFactorTempSecret = '';
+  user.twoFactorBackupCodes = [];
+  user.twoFactorEnabledAt = undefined;
   await user.save();
   return user.toSafeJSON();
 };

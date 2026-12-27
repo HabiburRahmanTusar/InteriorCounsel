@@ -165,9 +165,22 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       return d.getMonth() === prevM && d.getFullYear() === 2026;
     });
 
+    const NON_OPERATING_EXPENSE_TYPES = [
+      'purchase',
+      'fitting_charge',
+      'transport',
+      'commission',
+      'petty_box',
+      'petty_cash',
+      'sales_return',
+      'return',
+      'withdraw_profit',
+      'employee_loan',
+      'stock_purpose_payment',
+    ];
     const sumExpenses = (list: any[]) =>
       list
-        .filter((co) => !['employee_loan', 'withdraw_profit'].includes(co.type || ''))
+        .filter((co) => !NON_OPERATING_EXPENSE_TYPES.includes(co.type || ''))
         .reduce((s, co) => s + (Number(co.amount) || 0), 0);
     const opExCur = summary?.operatingExpenses?.totalOperatingExpenses ?? sumExpenses(curCashOut);
     const opExPrev = sumExpenses(prevCashOut);

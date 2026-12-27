@@ -1,142 +1,146 @@
-<div class="p-6 max-w-[1400px] mx-auto space-y-6">
-  <!-- Header & KPI Cards -->
-  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Cash Flow & Disbursements</h1>
-      <p class="text-sm text-slate-500">Track client cash-in collections, vendor material payouts, showroom expenses, and owner drawings.</p>
-    </div>
-    <div class="flex flex-wrap items-center gap-2 shrink-0">
-      <div class="flex items-center gap-1.5">
-        <button
-          (click)="activeTab() === 'in' ? exportCashInExcel() : exportCashOutExcel()"
-          type="button"
-          title="Download Excel Spreadsheet (.xlsx)"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-xs whitespace-nowrap transition shadow-xs cursor-pointer"
-        >
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-          <span>Excel</span>
-        </button>
+<div class="-m-4 sm:-m-6 md:-m-8 h-[calc(100vh-4rem)] flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+  <!-- Fixed Compact Header, KPI Cards & Tabs -->
+  <div class="shrink-0 z-20 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 md:px-8 pt-2.5 shadow-[0_2px_8px_-4px_rgba(15,23,42,0.08)]">
+    <div class="max-w-[1400px] mx-auto space-y-2">
+      <!-- Header Row -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h1 class="text-lg font-bold text-slate-900 tracking-tight leading-tight">Cash Flow & Disbursements</h1>
+          <p class="text-[11px] text-slate-500 leading-tight truncate">Track client cash-in collections, vendor material payouts, showroom expenses, and owner drawings.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div class="flex items-center gap-1">
+            <button
+              (click)="activeTab() === 'in' ? exportCashInExcel() : exportCashOutExcel()"
+              type="button"
+              title="Download Excel Spreadsheet (.xlsx)"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-xs whitespace-nowrap transition shadow-2xs cursor-pointer"
+            >
+              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Excel</span>
+            </button>
 
-        <button
-          (click)="activeTab() === 'in' ? exportCashInPdf() : exportCashOutPdf()"
-          type="button"
-          title="Download Official PDF (.pdf)"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-600/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 font-bold text-xs whitespace-nowrap transition shadow-xs cursor-pointer"
-        >
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-          </svg>
-          <span>PDF</span>
-        </button>
-      </div>
+            <button
+              (click)="activeTab() === 'in' ? exportCashInPdf() : exportCashOutPdf()"
+              type="button"
+              title="Download Official PDF (.pdf)"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-600/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 font-bold text-xs whitespace-nowrap transition shadow-2xs cursor-pointer"
+            >
+              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              <span>PDF</span>
+            </button>
+          </div>
 
-      <span class="hidden sm:block h-6 w-px bg-slate-200 mx-0.5"></span>
+          <span class="hidden sm:block h-5 w-px bg-slate-200 mx-0.5"></span>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          (click)="openInModal()"
-          type="button"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap shadow-xs transition cursor-pointer"
-        >
-          <span>+ Record Cash In</span>
-        </button>
-        <button
-          (click)="openOutModal('operating_expense', true)"
-          type="button"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs whitespace-nowrap shadow-xs transition cursor-pointer"
-        >
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-          <span>+ Record Office Expense</span>
-        </button>
-        <button
-          (click)="openOutModal('purchase', false)"
-          type="button"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs whitespace-nowrap shadow-xs transition cursor-pointer"
-        >
-          <span>- Record Cash Out</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Metric Badges -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-      <div>
-        <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Cash In</div>
-        <div class="text-2xl font-extrabold text-emerald-600 mt-1">৳{{ totalCashInAmount | number:'1.2-2' }}</div>
-      </div>
-      <div class="p-3 bg-emerald-50 rounded-xl text-emerald-600">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12" />
-        </svg>
-      </div>
-    </div>
-
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-      <div>
-        <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Cash Out</div>
-        <div class="text-2xl font-extrabold text-rose-600 mt-1">৳{{ totalCashOutAmount | number:'1.2-2' }}</div>
-      </div>
-      <div class="p-3 bg-rose-50 rounded-xl text-rose-600">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6" />
-        </svg>
-      </div>
-    </div>
-
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-      <div>
-        <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Net Cash Position</div>
-        <div class="text-2xl font-extrabold" [ngClass]="netLiquidity >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600'">
-          ৳{{ netLiquidity | number:'1.2-2' }}
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              (click)="openInModal()"
+              type="button"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs whitespace-nowrap shadow-2xs transition cursor-pointer"
+            >
+              <span>+ Record Cash In</span>
+            </button>
+            <button
+              (click)="openOutModal('operating_expense', true)"
+              type="button"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs whitespace-nowrap shadow-2xs transition cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+              <span>+ Record Office Expense</span>
+            </button>
+            <button
+              (click)="openOutModal('purchase', false)"
+              type="button"
+              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs whitespace-nowrap shadow-2xs transition cursor-pointer"
+            >
+              <span>- Record Cash Out</span>
+            </button>
+          </div>
         </div>
       </div>
-      <div class="p-3 bg-amber-500/10 rounded-xl text-amber-600 dark:text-amber-400">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
+
+      <!-- Compact Metric Badges -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">Total Cash In</div>
+            <div class="text-lg font-extrabold text-emerald-600 leading-tight mt-0.5">৳{{ totalCashInAmount | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-1.5 bg-emerald-50 rounded-lg text-emerald-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">Total Cash Out</div>
+            <div class="text-lg font-extrabold text-rose-600 leading-tight mt-0.5">৳{{ totalCashOutAmount | number:'1.2-2' }}</div>
+          </div>
+          <div class="p-1.5 bg-rose-50 rounded-lg text-rose-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">Net Cash Position</div>
+            <div class="text-lg font-extrabold leading-tight mt-0.5" [ngClass]="netLiquidity >= 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600'">
+              ৳{{ netLiquidity | number:'1.2-2' }}
+            </div>
+          </div>
+          <div class="p-1.5 bg-amber-500/10 rounded-lg text-amber-600 dark:text-amber-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabs Navigation -->
+      <div class="flex gap-4 -mb-px">
+        <button
+          (click)="activeTab.set('in')"
+          [ngClass]="activeTab() === 'in' ? 'border-amber-500 text-amber-600 dark:text-amber-400' : 'border-transparent text-slate-500 hover:text-slate-800'"
+          class="pb-2 pt-0.5 px-1.5 border-b-2 font-bold text-xs tracking-tight transition cursor-pointer"
+        >
+          Cash In (Receipts) ({{ cashInList().length }})
+        </button>
+        <button
+          (click)="activeTab.set('out')"
+          [ngClass]="activeTab() === 'out' ? 'border-rose-600 text-rose-600' : 'border-transparent text-slate-500 hover:text-slate-800'"
+          class="pb-2 pt-0.5 px-1.5 border-b-2 font-bold text-xs tracking-tight transition cursor-pointer"
+        >
+          Cash Out (Disbursements) ({{ cashOutList().length }})
+        </button>
+        <button
+          (click)="activeTab.set('loans')"
+          [ngClass]="activeTab() === 'loans' ? 'border-amber-500 text-amber-600 dark:text-amber-400' : 'border-transparent text-slate-500 hover:text-slate-800'"
+          class="pb-2 pt-0.5 px-1.5 border-b-2 font-bold text-xs tracking-tight transition cursor-pointer inline-flex items-center gap-1.5"
+        >
+          <span>Employee Loans</span>
+          @if (totalEmployeeLoanOutstanding > 0) {
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+              Due: ৳{{ totalEmployeeLoanOutstanding | number:'1.0-0' }}
+            </span>
+          }
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Tabs Navigation -->
-  <div class="border-b border-slate-200 flex gap-4">
-    <button
-      (click)="activeTab.set('in')"
-      [class.border-amber-500]="activeTab() === 'in'"
-      [class.text-amber-600 dark:text-amber-400]="activeTab() === 'in'"
-      class="pb-3 px-2 border-b-2 font-bold text-sm tracking-tight transition"
-    >
-      Cash In (Receipts) ({{ cashInList().length }})
-    </button>
-    <button
-      (click)="activeTab.set('out')"
-      [class.border-rose-600]="activeTab() === 'out'"
-      [class.text-rose-600]="activeTab() === 'out'"
-      class="pb-3 px-2 border-b-2 font-bold text-sm tracking-tight transition cursor-pointer"
-    >
-      Cash Out (Disbursements) ({{ cashOutList().length }})
-    </button>
-    <button
-      (click)="activeTab.set('loans')"
-      [class.border-amber-500]="activeTab() === 'loans'"
-      [class.text-amber-600 dark:text-amber-400]="activeTab() === 'loans'"
-      class="pb-3 px-2 border-b-2 font-bold text-sm tracking-tight transition cursor-pointer inline-flex items-center gap-1.5"
-    >
-      <span>Employee Loans</span>
-      @if (totalEmployeeLoanOutstanding > 0) {
-        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-          Due: ৳{{ totalEmployeeLoanOutstanding | number:'1.0-0' }}
-        </span>
-      }
-    </button>
-  </div>
-
-  <!-- Content Tables -->
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+  <!-- Scrollable Content Tables -->
+  <div class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 md:px-8 pt-3 pb-8">
+    <div class="max-w-[1400px] mx-auto">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     @if (activeTab() === 'in') {
       <div class="p-3.5 bg-slate-50/70 border-b border-slate-100 space-y-2">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
@@ -160,11 +164,10 @@
           </div>
           <div>
             <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Date</label>
-            <input
-              type="date"
+            <wfm-date-input
               [(ngModel)]="cashInDate"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-            />
+              inputClass="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+            ></wfm-date-input>
           </div>
           <div class="flex items-center justify-between gap-2">
             @if (hasCashInFilters) {
@@ -247,11 +250,10 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
           <div>
             <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Date</label>
-            <input
-              type="date"
+            <wfm-date-input
               [(ngModel)]="cashOutDate"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 font-medium"
-            />
+              inputClass="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500 font-medium"
+            ></wfm-date-input>
           </div>
           <div>
             <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Master Bill #</label>
@@ -494,6 +496,8 @@
       </div>
     }
   </div>
+    </div>
+  </div>
 
   <!-- Cash In Modal -->
   @if (showInModal()) {
@@ -548,12 +552,11 @@
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
               Receipt Date <span class="text-rose-500">*</span>
             </label>
-            <input
-              type="date"
+            <wfm-date-input
               [(ngModel)]="formIn.date"
-              class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-sm outline-none transition"
-              required
-            />
+              [required]="true"
+              inputClass="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-sm outline-none transition"
+            ></wfm-date-input>
           </div>
 
           @if (formIn.type === 'employee_loan_return') {
@@ -826,11 +829,10 @@
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-amber-900 uppercase tracking-wider mb-1">Cheque Clearing Date</label>
-                <input
-                  type="date"
+                <wfm-date-input
                   [(ngModel)]="formIn.chequeDate"
-                  class="w-full p-2 rounded-lg border border-amber-200 bg-white text-xs outline-none focus:border-amber-500"
-                />
+                  inputClass="w-full p-2 rounded-lg border border-amber-200 bg-white text-xs outline-none focus:border-amber-500"
+                ></wfm-date-input>
               </div>
             </div>
           }
@@ -985,32 +987,25 @@
 
           <div>
             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Disbursement Date</label>
-            <input
-              type="date"
+            <wfm-date-input
               [(ngModel)]="formOut.date"
-              class="w-full p-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-            />
+              inputClass="w-full p-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            ></wfm-date-input>
           </div>
 
-          @if (formOut.type !== 'employee_loan') {
+          @if (formOut.type !== 'employee_loan' && !isOfficeExpenseModal()) {
           <div>
             <div class="flex items-center justify-between mb-1">
               <label class="block text-xs font-bold text-slate-600 uppercase">
                 Link to Master Bill / Project (Optional)
               </label>
-              @if (selectedOutBill() && !isOfficeExpenseModal()) {
+              @if (selectedOutBill()) {
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
                   {{ selectedOutBill()?.billNumber }} Linked
                 </span>
               }
             </div>
-            @if (isOfficeExpenseModal()) {
-              <select [(ngModel)]="formOut.billId" class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600" disabled>
-                <option value="">No Bill Linked (General Cash Out / Overhead)</option>
-              </select>
-              <p class="text-[11px] text-slate-400 mt-1">Office expenses are general business overhead deducted from company profit.</p>
-            } @else {
-              <div class="relative cb-out-bill">
+            <div class="relative cb-out-bill">
                 <div class="relative flex items-center">
                   <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1089,7 +1084,6 @@
                 }
               </div>
               <p class="text-[11px] text-slate-400 mt-1">Select a Master Bill to load its Other Charges &amp; supplier lines into Expense / Payment Type below.</p>
-            }
           </div>
           }
 

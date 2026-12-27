@@ -29,6 +29,7 @@ export class ShareholderPortalComponent implements OnInit {
   // Portal Data Signals
   readonly shareholder = signal<any | null>(null);
   readonly wallet = signal<any | null>(null);
+  readonly walletInsights = signal<any | null>(null);
   readonly companyMetrics = signal<any | null>(null);
   readonly monthlySummaries = signal<any[]>([]);
   readonly capTable = signal<any[]>([]);
@@ -63,6 +64,7 @@ export class ShareholderPortalComponent implements OnInit {
         const data = res?.data || {};
         this.shareholder.set(data.shareholder || null);
         this.wallet.set(data.wallet || null);
+        this.walletInsights.set(data.walletInsights || null);
         this.companyMetrics.set(data.companyMetrics || null);
         this.monthlySummaries.set(data.monthlySummaries || []);
         this.capTable.set(data.capTable || []);

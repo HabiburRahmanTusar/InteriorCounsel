@@ -372,6 +372,11 @@ export class CommercialService {
     return this.http.get<any>(`${this.baseUrl}/financial-analytics/summary`, { params });
   }
 
+  getDailyTopSheet(date: string): Observable<any> {
+    const params = new HttpParams().set('date', date);
+    return this.http.get<any>(`${this.baseUrl}/financial-analytics/topsheet`, { params });
+  }
+
   // ---------------- Projects ----------------
   getProjects(params?: any): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/projects`, { params });

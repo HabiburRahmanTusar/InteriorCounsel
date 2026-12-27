@@ -39,6 +39,8 @@ export interface EmployeeSalaryStructure {
 export interface Employee {
   id: string;
   employeeId: string;
+  username?: string;
+  twoFactorEnabled?: boolean;
   name: string;
   email: string;
   phone?: string;
@@ -59,6 +61,7 @@ export interface Employee {
   joiningDate?: string;
   resignationDate?: string;
   reportsTo?: string | any;
+  signatureUrl?: string;
   supervisor?: string;
   grade?: string;
   workLocation?: string;
