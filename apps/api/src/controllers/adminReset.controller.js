@@ -23,7 +23,73 @@ const Holiday = require('../models/Holiday');
 const Shift = require('../models/Shift');
 const Project = require('../models/Project');
 const Product = require('../models/Product');
+const mongoose = require('mongoose');
 const apiResponse = require('../utils/apiResponse');
+
+const SNAPSHOT_MODELS = {
+  shifts: Shift,
+  users: User,
+  customers: Customer,
+  vendors: Vendor,
+  bills: Bill,
+  vendorBills: VendorBill,
+  cashIns: CashIn,
+  cashOuts: CashOut,
+};
+
+const OBJECT_ID_FIELDS = new Set([
+  '_id',
+  'shiftId',
+  'customerId',
+  'salespersonId',
+  'vendorId',
+  'mainBillId',
+  'billId',
+  'vendorBillId',
+  'employeeId',
+  'receivedBy',
+  'paidBy',
+  'shareholderId',
+  'pettyCashId',
+  'salaryRecordId',
+  'reportsTo',
+  'employeeType',
+]);
+
+const DATE_FIELDS = new Set([
+  'date',
+  'joiningDate',
+  'resignationDate',
+  'chequeDate',
+  'twoFactorEnabledAt',
+  'createdAt',
+  'updatedAt',
+]);
+
+const HEX24_RE = /^[0-9a-fA-F]{24}$/;
+
+function hydrateSnapshotDoc(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === undefined) continue;
+    if (v === null) {
+      out[k] = null;
+    } else if (OBJECT_ID_FIELDS.has(k) && typeof v === 'string' && HEX24_RE.test(v)) {
+      out[k] = new mongoose.Types.ObjectId(v);
+    } else if (DATE_FIELDS.has(k) && typeof v === 'string') {
+      const parsed = new Date(v);
+      out[k] = Number.isNaN(parsed.getTime()) ? v : parsed;
+    } else if (Array.isArray(v)) {
+      out[k] = v.map((item) => (item && typeof item === 'object' ? hydrateSnapshotDoc(item) : item));
+    } else if (typeof v === 'object') {
+      out[k] = hydrateSnapshotDoc(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
 
 exports.resetAccountingData = async (req, res, next) => {
   try {
@@ -193,6 +259,55 @@ exports.resetAllDataExceptAdmin = async (req, res, next) => {
     };
 
     return apiResponse.ok(res, summary, 'All data cleared successfully. Admin account(s) preserved.');
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.importSnapshot = async (req, res, next) => {
+  try {
+    if (req.body?.confirm !== 'IMPORT_MIGRATION_SNAPSHOT') {
+      return apiResponse.badRequest
+        ? apiResponse.badRequest(res, 'Confirmation token IMPORT_MIGRATION_SNAPSHOT is required')
+        : res.status(400).json({
+            success: false,
+            message: 'Confirmation token IMPORT_MIGRATION_SNAPSHOT is required',
+          });
+    }
+
+    const { collection, records } = req.body || {};
+    const Model = SNAPSHOT_MODELS[collection];
+    if (!Model) {
+      return res.status(400).json({
+        success: false,
+        message: `Unsupported collection "${collection}". Allowed: ${Object.keys(SNAPSHOT_MODELS).join(', ')}`,
+      });
+    }
+
+    if (!Array.isArray(records) || records.length === 0 || records.length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: 'records must be a non-empty array of at most 500 items per request',
+      });
+    }
+
+    let filtered = records;
+    if (collection === 'users') {
+      filtered = records.filter((r) => r && r.role !== 'admin');
+    }
+
+    if (filtered.length === 0) {
+      return apiResponse.ok(res, { collection, insertedCount: 0 }, 'No eligible records to import');
+    }
+
+    const preparedDocs = filtered.map(hydrateSnapshotDoc);
+    const result = await Model.collection.insertMany(preparedDocs, { ordered: true });
+
+    return apiResponse.ok(
+      res,
+      { collection, insertedCount: result.insertedCount },
+      'Snapshot batch imported'
+    );
   } catch (err) {
     return next(err);
   }

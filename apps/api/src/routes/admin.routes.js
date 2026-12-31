@@ -38,8 +38,9 @@ router.put('/approval-workflows', approvalWorkflowCtrl.updateWorkflow);
 router.delete('/approval-workflows/:id', approvalWorkflowCtrl.deleteWorkflow);
 router.get('/roles', approvalWorkflowCtrl.getRoles);
 
-// Protected Accounting / Commercial Data Reset (Admin Only)
+// Protected Accounting / Commercial Data Reset & Snapshot Import (Admin Only)
 router.post('/reset-accounting', rbac('admin'), adminResetCtrl.resetAccountingData);
 router.post('/reset-all-except-admin', rbac('admin'), adminResetCtrl.resetAllDataExceptAdmin);
+router.post('/import-snapshot', rbac('admin'), adminResetCtrl.importSnapshot);
 
 module.exports = router;
