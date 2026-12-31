@@ -76,8 +76,9 @@ const DATE_FIELDS = new Set([
 
 const HEX24_RE = /^[0-9a-fA-F]{24}$/;
 
-function hydrateSnapshotDoc(raw) {
+function hydrateSnapshotDoc(raw, options = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const keepStringDates = options.keepStringDates || false;
   const out = {};
   for (const [k, v] of Object.entries(raw)) {
     if (v === undefined) continue;
@@ -85,13 +86,13 @@ function hydrateSnapshotDoc(raw) {
       out[k] = null;
     } else if (OBJECT_ID_FIELDS.has(k) && typeof v === 'string' && HEX24_RE.test(v)) {
       out[k] = new mongoose.Types.ObjectId(v);
-    } else if (DATE_FIELDS.has(k) && typeof v === 'string') {
+    } else if (DATE_FIELDS.has(k) && typeof v === 'string' && !(keepStringDates && (k === 'date' || k === 'chequeDate'))) {
       const parsed = new Date(v);
       out[k] = Number.isNaN(parsed.getTime()) ? v : parsed;
     } else if (Array.isArray(v)) {
-      out[k] = v.map((item) => (item && typeof item === 'object' ? hydrateSnapshotDoc(item) : item));
+      out[k] = v.map((item) => (item && typeof item === 'object' ? hydrateSnapshotDoc(item, options) : item));
     } else if (typeof v === 'object') {
-      out[k] = hydrateSnapshotDoc(v);
+      out[k] = hydrateSnapshotDoc(v, options);
     } else {
       out[k] = v;
     }
@@ -308,7 +309,9 @@ exports.importSnapshot = async (req, res, next) => {
       return apiResponse.ok(res, { collection, insertedCount: 0 }, 'No eligible records to import');
     }
 
-    const preparedDocs = filtered.map(hydrateSnapshotDoc);
+    const preparedDocs = filtered.map((r) =>
+      hydrateSnapshotDoc(r, { keepStringDates: collection === 'bankTransfers' })
+    );
     const result = await Model.collection.insertMany(preparedDocs, { ordered: true });
 
     return apiResponse.ok(
