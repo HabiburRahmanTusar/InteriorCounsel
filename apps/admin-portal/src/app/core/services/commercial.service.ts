@@ -367,8 +367,14 @@ export class CommercialService {
   }
 
   // ---------------- Financial Dashboard ----------------
-  getFinancialSummary(period: string = 'this_month'): Observable<any> {
-    const params = new HttpParams().set('period', period);
+  getFinancialSummary(period: string = 'this_month', year?: number, month?: number): Observable<any> {
+    let params = new HttpParams().set('period', period);
+    if (year !== undefined && year !== null) {
+      params = params.set('year', String(year));
+    }
+    if (month !== undefined && month !== null) {
+      params = params.set('month', String(month));
+    }
     return this.http.get<any>(`${this.baseUrl}/financial-analytics/summary`, { params });
   }
 

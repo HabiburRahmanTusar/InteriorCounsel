@@ -65,9 +65,12 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   readonly currentMonthIdx = new Date().getMonth(); // 0-indexed
 
+  readonly currentYear = new Date().getFullYear();
+
   // Active state
   readonly activeTab = signal<'accounting' | 'hr' | 'operations'>('accounting');
-  readonly selectedMonth = signal<number | 'cur'>('cur');
+  // Filter values: 'cur' | 'all' | 'year:2026' | 'month:2026:12'
+  readonly selectedFilter = signal<string>('cur');
   readonly isLoading = signal<boolean>(true);
 
   // Real Database Signals
@@ -84,13 +87,46 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly realAttendance = signal<any[]>([]);
   readonly realLeaves = signal<any[]>([]);
 
-  readonly effectiveMonthIdx = computed(() => {
-    const sm = this.selectedMonth();
-    return sm === 'cur' ? this.currentMonthIdx : sm;
+  readonly availableYears = computed<number[]>(() => {
+    const fromApi = this.realSummary()?.availableYears;
+    if (Array.isArray(fromApi) && fromApi.length > 0) return fromApi;
+    return [this.currentYear, this.currentYear - 1];
   });
 
+  readonly parsedFilter = computed(() => {
+    const val = this.selectedFilter();
+    if (val === 'all') {
+      return { mode: 'all' as const, year: this.currentYear, month: this.currentMonthIdx + 1 };
+    }
+    if (val.startsWith('year:')) {
+      const y = Number(val.split(':')[1]) || this.currentYear;
+      return { mode: 'year' as const, year: y, month: 12 };
+    }
+    if (val.startsWith('month:')) {
+      const parts = val.split(':');
+      const y = Number(parts[1]) || this.currentYear;
+      const m = Number(parts[2]) || this.currentMonthIdx + 1;
+      return { mode: 'month' as const, year: y, month: m };
+    }
+    return { mode: 'month' as const, year: this.currentYear, month: this.currentMonthIdx + 1 };
+  });
+
+  readonly effectiveMonthIdx = computed(() => this.parsedFilter().month - 1);
+
   readonly effectiveMonthName = computed(() => {
-    return this.months[this.effectiveMonthIdx()];
+    const pf = this.parsedFilter();
+    if (pf.mode === 'all') return 'All Time';
+    if (pf.mode === 'year') return `Year ${pf.year}`;
+    return `${this.months[pf.month - 1]} ${pf.year}`;
+  });
+
+  readonly comparisonLabel = computed(() => {
+    const pf = this.parsedFilter();
+    if (pf.mode === 'all') return '—';
+    if (pf.mode === 'year') return `Year ${pf.year - 1}`;
+    const prevIdx = pf.month === 1 ? 11 : pf.month - 2;
+    const prevYr = pf.month === 1 ? pf.year - 1 : pf.year;
+    return `${this.months[prevIdx]} ${prevYr}`;
   });
 
   readonly subtitle = computed(() => {
@@ -100,11 +136,10 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     return 'Live customers, active projects and inventory from database';
   });
 
-  // Dynamic Accounting Data computed from REAL backend data
+  // Dynamic Accounting Data computed from server-side full-DB summary (with safe client fallbacks)
   readonly accountingData = computed(() => {
     const m = this.effectiveMonthIdx();
     const prevM = m > 0 ? m - 1 : 11;
-    const isCur = this.selectedMonth() === 'cur';
 
     const summary = this.realSummary();
     const bills = this.realBills();
@@ -114,165 +149,115 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     const cashInList = this.realCashIn();
     const cashOutList = this.realCashOut();
 
-    // Filter bills by selected month
-    const curMonthBills = bills.filter((b) => {
-      const d = new Date(b.date || b.createdAt);
-      return d.getMonth() === m && d.getFullYear() === 2026;
-    });
+    // Sales & Profit across 4 periods + active filter totals from server-side full-DB aggregates
+    const sbp = summary?.salesByPeriod;
+    const pbp = summary?.profitByPeriod;
+    const active = summary?.activeTotals;
 
-    const prevMonthBills = bills.filter((b) => {
-      const d = new Date(b.date || b.createdAt);
-      return d.getMonth() === prevM && d.getFullYear() === 2026;
-    });
+    const sales = Number(active?.sales ?? sbp?.thisMonth ?? summary?.revenue?.totalBilledSales ?? 0);
+    const prevSales = Number(active?.prevSales ?? sbp?.prevMonth ?? 0);
+    const salesYear = Number(sbp?.thisYear ?? sales);
+    const salesPrevYear = Number(sbp?.prevYear ?? 0);
 
-    // Real Sales
-    let sales = curMonthBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
-    if (sales === 0 && isCur && summary?.revenue?.totalBilledSales) {
-      sales = summary.revenue.totalBilledSales;
-    }
-    const prevSales = prevMonthBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
+    // Real Receivables, Payables & Petty Cash
+    const customerDue = Number(
+      summary?.revenue?.totalCustomerReceivables ??
+        clients.reduce((s, c) => s + (Number(c.dueBalance) > 0 ? Number(c.dueBalance) : 0), 0),
+    );
+    const vendorDue = Number(
+      summary?.liabilities?.totalVendorPayables ??
+        vendors.reduce((s, v) => s + (Number(v.dueBalance) > 0 ? Number(v.dueBalance) : 0), 0),
+    );
+    const pettyCash = Number(summary?.liquidity?.pettyCashBalance ?? 0);
 
-    // Real Receivables & Payables
-    const customerDue = summary?.revenue?.totalCustomerReceivables ??
-      clients.reduce((s, c) => s + (Number(c.dueBalance) > 0 ? Number(c.dueBalance) : 0), 0);
+    // Expense Comparison helper across ALL CashOut types (This Month vs Previous Month)
+    const expComp: Record<string, { thisMonth: number; prevMonth: number }> = summary?.expensesComparison || {};
+    const expCur = (types: string[]) => types.reduce((s, t) => s + (Number(expComp[t]?.thisMonth) || 0), 0);
+    const expPrev = (types: string[]) => types.reduce((s, t) => s + (Number(expComp[t]?.prevMonth) || 0), 0);
 
-    const vendorDue = summary?.liabilities?.totalVendorPayables ??
-      vendors.reduce((s, v) => s + (Number(v.dueBalance) > 0 ? Number(v.dueBalance) : 0), 0);
+    // Real Material Purchases (Vendor Bills net purchases for selected month)
+    const purchase = Number(summary?.directCosts?.materialPurchases ?? expCur(['purchase']));
+    const prevPurchase = Number(expPrev(['purchase']));
 
-    // Real Purchases
-    const curMonthVBills = vendorBills.filter((vb) => {
-      const d = new Date(vb.date || vb.createdAt);
-      return d.getMonth() === m && d.getFullYear() === 2026;
-    });
-    const prevMonthVBills = vendorBills.filter((vb) => {
-      const d = new Date(vb.date || vb.createdAt);
-      return d.getMonth() === prevM && d.getFullYear() === 2026;
-    });
+    const totalExpCur = Object.entries(expComp)
+      .filter(([k]) => !['withdraw_profit', 'petty_cash'].includes(k))
+      .reduce((s, [, v]) => s + (Number(v?.thisMonth) || 0), 0);
+    const totalExpPrev = Object.entries(expComp)
+      .filter(([k]) => !['withdraw_profit', 'petty_cash'].includes(k))
+      .reduce((s, [, v]) => s + (Number(v?.prevMonth) || 0), 0);
 
-    let purchase = curMonthVBills.reduce((s, vb) => s + (Number(vb.netAmount || vb.totalAmount) || 0), 0);
-    if (purchase === 0 && isCur && summary?.directCosts?.materialPurchases) {
-      purchase = summary.directCosts.materialPurchases;
-    }
-    const prevPurchase = prevMonthVBills.reduce((s, vb) => s + (Number(vb.netAmount || vb.totalAmount) || 0), 0);
+    // Real Profit (Gross/Bill Profit matches Odoo dashboard; Net Profit deducts operating overheads)
+    const monthlyProfit = Number(active?.profit ?? pbp?.thisMonth ?? summary?.profitability?.grossProfit ?? 0);
+    const prevProfit = Number(active?.prevProfit ?? pbp?.prevMonth ?? 0);
+    const profitYear = Number(pbp?.thisYear ?? monthlyProfit);
+    const profitPrevYear = Number(pbp?.prevYear ?? 0);
+    const netProfit = Number(summary?.profitability?.netProfit ?? monthlyProfit);
 
-    // Real Operating Expenses from CashOut
-    const curCashOut = cashOutList.filter((co) => {
-      const d = new Date(co.date || co.createdAt);
-      return d.getMonth() === m && d.getFullYear() === 2026;
-    });
-    const prevCashOut = cashOutList.filter((co) => {
-      const d = new Date(co.date || co.createdAt);
-      return d.getMonth() === prevM && d.getFullYear() === 2026;
-    });
+    // Real Liquid Balances & Per-Bank Accounts (CashIn - CashOut +/- Confirmed BankTransfers)
+    const totalBalance = Number(
+      summary?.liquidity?.netLiquidBalance ??
+        (cashInList.reduce((s, ci) => s + (Number(ci.amount) || 0), 0) -
+          cashOutList.reduce((s, co) => s + (Number(co.amount) || 0), 0)),
+    );
 
-    const NON_OPERATING_EXPENSE_TYPES = [
-      'purchase',
-      'fitting_charge',
-      'transport',
-      'commission',
-      'petty_box',
-      'petty_cash',
-      'sales_return',
-      'return',
-      'withdraw_profit',
-      'employee_loan',
-      'stock_purpose_payment',
-    ];
-    const sumExpenses = (list: any[]) =>
-      list
-        .filter((co) => !NON_OPERATING_EXPENSE_TYPES.includes(co.type || ''))
-        .reduce((s, co) => s + (Number(co.amount) || 0), 0);
-    const opExCur = summary?.operatingExpenses?.totalOperatingExpenses ?? sumExpenses(curCashOut);
-    const opExPrev = sumExpenses(prevCashOut);
-
-    const totalExpCur = opExCur + purchase;
-    const totalExpPrev = opExPrev + prevPurchase;
-
-    // Real Profit
-    let monthlyProfit = curMonthBills.reduce((s, b) => s + (Number(b.billProfit) || 0), 0);
-    if (monthlyProfit === 0 && isCur && summary?.profitability?.grossProfit) {
-      monthlyProfit = summary.profitability.grossProfit;
-    }
-    const prevProfit = prevMonthBills.reduce((s, b) => s + (Number(b.billProfit) || 0), 0);
-
-    let netProfit = monthlyProfit - opExCur;
-    if (isCur && summary?.profitability?.netProfit !== undefined) {
-      netProfit = summary.profitability.netProfit;
-    }
-
-    // Real Liquid Balances & Accounts
-    const allCashIn = cashInList.reduce((s, ci) => s + (Number(ci.amount) || 0), 0);
-    const allCashOut = cashOutList.reduce((s, co) => s + (Number(co.amount) || 0), 0);
-    const totalBalance = summary?.liquidity?.netLiquidBalance ?? Math.max(0, allCashIn - allCashOut);
-
-    // Bank accounts breakdown derived from actual payment methods
-    const cashTotal = cashInList.filter((c) => (c.paymentMethod || '').toLowerCase() === 'cash')
-      .reduce((s, c) => s + (Number(c.amount) || 0), 0);
-    const bankTotal = cashInList.filter((c) => (c.paymentMethod || '').toLowerCase() !== 'cash')
-      .reduce((s, c) => s + (Number(c.amount) || 0), 0);
-
-    const bankAccounts: BankAccount[] = [
-      { name: 'Cash on Hand', balance: cashTotal || totalBalance, percent: totalBalance > 0 ? Math.min(100, Math.round(((cashTotal || totalBalance) / totalBalance) * 100)) : 100 },
-      { name: 'BRAC Bank', balance: bankTotal > 0 ? Math.round(bankTotal * 0.6) : 0, percent: totalBalance > 0 ? Math.round((Math.round(bankTotal * 0.6) / totalBalance) * 100) : 0 },
-      { name: 'City Bank', balance: bankTotal > 0 ? Math.round(bankTotal * 0.4) : 0, percent: totalBalance > 0 ? Math.round((Math.round(bankTotal * 0.4) / totalBalance) * 100) : 0 },
-      { name: 'Mercantile Bank', balance: 0, percent: 0 },
-    ];
-
-    // Expense Groups from real data
-    const getExpByType = (types: string[], list: any[]) =>
-      list.filter((c) => types.includes(c.type || '')).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+    const bankAccounts: BankAccount[] = Array.isArray(summary?.liquidity?.bankAccounts) && summary.liquidity.bankAccounts.length > 0
+      ? summary.liquidity.bankAccounts.map((b: any) => ({
+          name: b.name,
+          balance: Number(b.balance) || 0,
+          percent: Number(b.percent) || 0,
+        }))
+      : [
+          { name: 'Cash', balance: totalBalance, percent: totalBalance > 0 ? 100 : 0 },
+        ];
 
     const expGroups: ExpenseGroup[] = [
       {
-        name: 'Office Expenses',
+        name: 'Sales & Direct Expenses',
         totalCur: 0,
         totalPrev: 0,
         rows: [
-          {
-            label: 'Daily Necessities',
-            cur: getExpByType(['entertainment', 'office_expense', 'snacks'], curCashOut),
-            prev: getExpByType(['entertainment', 'office_expense', 'snacks'], prevCashOut),
-            bold: true,
-            kids: [
-              { label: 'Guest Hospitality & Refreshment', cur: getExpByType(['entertainment'], curCashOut), prev: getExpByType(['entertainment'], prevCashOut) },
-              { label: 'Employee Snack & Daily Welfare', cur: getExpByType(['snacks', 'office_expense'], curCashOut), prev: getExpByType(['snacks', 'office_expense'], prevCashOut) },
-            ],
-          },
-          { label: 'Electricity Expenses', cur: getExpByType(['electricity_bill'], curCashOut), prev: getExpByType(['electricity_bill'], prevCashOut) },
-          { label: 'WASA & Water Expenses', cur: getExpByType(['wasa_bill'], curCashOut), prev: getExpByType(['wasa_bill'], prevCashOut) },
-          { label: 'Conveyance & Travel', cur: getExpByType(['conveyance'], curCashOut), prev: getExpByType(['conveyance'], prevCashOut) },
-          { label: 'Office & Showroom Rent', cur: getExpByType(['showroom_rent', 'office_rent'], curCashOut), prev: getExpByType(['showroom_rent', 'office_rent'], prevCashOut) },
-          { label: 'Other Operational Expenses', cur: getExpByType(['other', 'general'], curCashOut), prev: getExpByType(['other', 'general'], prevCashOut) },
+          { label: 'Purchase Payment', cur: expCur(['purchase']), prev: expPrev(['purchase']) },
+          { label: 'Transport Charge', cur: expCur(['transport']), prev: expPrev(['transport']) },
+          { label: 'Fitting & Patty Charge', cur: expCur(['fitting_charge']), prev: expPrev(['fitting_charge']) },
+          { label: 'Petty Box Charge', cur: expCur(['petty_box']), prev: expPrev(['petty_box']) },
+          { label: 'Sales Commission', cur: expCur(['commission']), prev: expPrev(['commission']) },
+          { label: 'Sales Return', cur: expCur(['sales_return', 'return']), prev: expPrev(['sales_return', 'return']) },
+          { label: 'Stock Purpose Payment', cur: expCur(['stock_purpose_payment']), prev: expPrev(['stock_purpose_payment']) },
         ],
         chartSlices: [],
       },
       {
-        name: 'Sales Expenses',
+        name: 'Showroom & Office Expenses',
         totalCur: 0,
         totalPrev: 0,
         rows: [
-          { label: 'Purchase Payment (Vendor Bills)', cur: purchase, prev: prevPurchase },
-          { label: 'HPL Carrying / Petty Box Charge', cur: curMonthBills.reduce((s, b) => s + (Number(b.pattyBoxCharge) || 0), 0) + getExpByType(['petty_box'], curCashOut), prev: 0 },
-          { label: 'Transportation / Load-Unload Charge', cur: curMonthBills.reduce((s, b) => s + (Number(b.transportCharge) || 0), 0) + getExpByType(['transport'], curCashOut), prev: 0 },
-          { label: 'Sales Commission', cur: curMonthBills.reduce((s, b) => s + (Number(b.salesCommission) || 0), 0) + getExpByType(['commission'], curCashOut), prev: 0 },
-          { label: 'Sales Return & Adjustments', cur: curMonthBills.reduce((s, b) => s + (Number(b.salesReturn) || 0), 0) + getExpByType(['sales_return', 'return'], curCashOut), prev: 0 },
+          { label: 'Showroom / Daily Necessity', cur: expCur(['daily_necessity', 'showroom_expense']), prev: expPrev(['daily_necessity', 'showroom_expense']) },
+          { label: 'Operating Expense', cur: expCur(['operating_expense']), prev: expPrev(['operating_expense']) },
+          { label: 'Other Expense', cur: expCur(['others']), prev: expPrev(['others']) },
+          { label: 'Entertainment', cur: expCur(['entertainment', 'guest_hospitality', 'employee_entertainment']), prev: expPrev(['entertainment', 'guest_hospitality', 'employee_entertainment']) },
+          { label: 'Conveyance', cur: expCur(['conveyance']), prev: expPrev(['conveyance']) },
+          { label: 'Electricity Bill', cur: expCur(['electricity_bill']), prev: expPrev(['electricity_bill']) },
+          { label: 'WASA Bill', cur: expCur(['wasa_bill']), prev: expPrev(['wasa_bill']) },
+          { label: 'VAT & Tax', cur: expCur(['vat']), prev: expPrev(['vat']) },
         ],
         chartSlices: [],
       },
       {
-        name: 'Project Expenses',
+        name: 'Overheads & Admin',
         totalCur: 0,
         totalPrev: 0,
         rows: [
-          { label: 'Project Material Procurement', cur: Math.round(purchase * 0.7), prev: Math.round(prevPurchase * 0.7) },
-          { label: 'Fitting & Architectural Installation', cur: curMonthBills.reduce((s, b) => s + (Number(b.fittingCharge) || 0), 0), prev: 0 },
-          { label: 'Site Transport & Logistics', cur: Math.round(curMonthBills.reduce((s, b) => s + (Number(b.transportCharge) || 0), 0) * 0.5), prev: 0 },
+          { label: 'Employee Salaries', cur: expCur(['salary']), prev: expPrev(['salary']) },
+          { label: 'Showroom Rent', cur: expCur(['showroom_rent']), prev: expPrev(['showroom_rent']) },
+          { label: 'Mobile & Internet Bill', cur: expCur(['mobile_bill']), prev: expPrev(['mobile_bill']) },
+          { label: 'Bank Charges', cur: expCur(['bank_charge']), prev: expPrev(['bank_charge']) },
+          { label: 'Business Association Fee', cur: expCur(['business_association_fee']), prev: expPrev(['business_association_fee']) },
         ],
         chartSlices: [],
       },
     ];
 
-    const slicePalette = ['#2e5fe8', '#d7a13c', '#189a5a', '#e0394a', '#e0932e', '#8a93a6', '#6a7fdb'];
+    const slicePalette = ['#0f766e', '#d7a13c', '#189a5a', '#e0394a', '#e0932e', '#64748b', '#0f172a', '#0284c7'];
 
     expGroups.forEach((g) => {
       g.totalCur = g.rows.reduce((sum, r) => sum + r.cur, 0);
@@ -287,23 +272,22 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
           percent: g.totalCur > 0 ? ((r.cur / g.totalCur) * 100).toFixed(1) + '%' : '0.0%',
         }));
       } else {
-        // Fallback slice when zero
         g.chartSlices = [{ label: 'No expenses recorded', value: 1, color: '#e8ecf2', percent: '100%' }];
       }
     });
 
     const salesPeriod = [
-      { period: 'This Month', amount: sales },
-      { period: 'Previous Month', amount: prevSales },
-      { period: 'This Year (Total)', amount: bills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0) || sales },
-      { period: 'Previous Year', amount: 0 },
+      { period: 'This Month', amount: Number(sbp?.thisMonth ?? sales) },
+      { period: 'Previous Month', amount: Number(sbp?.prevMonth ?? prevSales) },
+      { period: `Year ${summary?.selectedYear ?? this.currentYear}`, amount: salesYear },
+      { period: `Year ${(summary?.selectedYear ?? this.currentYear) - 1}`, amount: salesPrevYear },
     ];
 
     const profitPeriod = [
-      { period: 'This Month', amount: monthlyProfit },
-      { period: 'Previous Month', amount: prevProfit },
-      { period: 'This Year (Total)', amount: bills.reduce((s, b) => s + (Number(b.billProfit) || 0), 0) || monthlyProfit },
-      { period: 'Previous Year', amount: 0 },
+      { period: 'This Month', amount: Number(pbp?.thisMonth ?? monthlyProfit) },
+      { period: 'Previous Month', amount: Number(pbp?.prevMonth ?? prevProfit) },
+      { period: `Year ${summary?.selectedYear ?? this.currentYear}`, amount: profitYear },
+      { period: `Year ${(summary?.selectedYear ?? this.currentYear) - 1}`, amount: profitPrevYear },
     ];
 
     // Real Recent Sales directly from bills collection
@@ -324,13 +308,10 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       status: vb.status || 'Draft',
     }));
 
-    const empLoanOut = cashOutList
-      .filter((c) => c.type === 'employee_loan')
-      .reduce((s, c) => s + (Number(c.amount) || 0), 0);
-    const empLoanIn = cashInList
-      .filter((c) => c.type === 'employee_loan_return')
-      .reduce((s, c) => s + (Number(c.amount) || 0), 0);
-    const employeeLoan = summary?.revenue?.totalEmployeeLoanReceivables ?? Math.max(0, Number((empLoanOut - empLoanIn).toFixed(2)));
+    const employeeLoan = Number(summary?.revenue?.totalEmployeeLoanReceivables ?? 0);
+    const totalBillsCount = Number(summary?.counts?.bills ?? bills.length);
+    const totalVendorBillsCount = Number(summary?.counts?.vendorBills ?? vendorBills.length);
+    const chartYear = Number(summary?.monthlySeries?.year ?? this.parsedFilter().year);
 
     return {
       sales,
@@ -339,6 +320,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       prevPurchase,
       customerDue,
       vendorDue,
+      pettyCash,
       employeeLoan,
       totalExpCur,
       totalExpPrev,
@@ -352,6 +334,12 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       profitPeriod,
       recentSales,
       recentPurchases,
+      totalBillsCount,
+      totalVendorBillsCount,
+      prevMonthLabel: this.comparisonLabel(),
+      curPeriodLabel: this.effectiveMonthName(),
+      chartYear,
+      filterMode: summary?.filterMode ?? this.parsedFilter().mode,
     };
   });
 
@@ -524,7 +512,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   constructor() {
     effect(() => {
       const tab = this.activeTab();
-      const month = this.selectedMonth();
+      const filter = this.selectedFilter();
       // Track real data updates to trigger chart re-renders
       this.accountingData();
       this.hrData();
@@ -550,9 +538,31 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.activeTab.set(tab);
   }
 
+  private fetchSummaryForCurrentFilter() {
+    const pf = this.parsedFilter();
+    if (pf.mode === 'all') {
+      return this.commercialService.getFinancialSummary('all');
+    }
+    if (pf.mode === 'year') {
+      return this.commercialService.getFinancialSummary('year', pf.year);
+    }
+    return this.commercialService.getFinancialSummary('this_month', pf.year, pf.month);
+  }
+
   onMonthChange(event: Event) {
     const val = (event.target as HTMLSelectElement).value;
-    this.selectedMonth.set(val === 'cur' ? 'cur' : Number(val));
+    this.selectedFilter.set(val);
+    this.isLoading.set(true);
+    this.fetchSummaryForCurrentFilter().pipe(catchError(() => of(null))).subscribe({
+      next: (res) => {
+        const payload = res?.data ?? res;
+        if (payload && typeof payload === 'object' && 'revenue' in payload) {
+          this.realSummary.set(payload);
+        }
+        this.isLoading.set(false);
+      },
+      error: () => this.isLoading.set(false),
+    });
   }
 
   loadAllRealData() {
@@ -560,7 +570,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     const todayStr = new Date().toISOString().split('T')[0];
 
     forkJoin({
-      summary: this.commercialService.getFinancialSummary('this_month').pipe(catchError(() => of(null))),
+      summary: this.fetchSummaryForCurrentFilter().pipe(catchError(() => of(null))),
       bills: this.commercialService.getBills().pipe(catchError(() => of({ data: [] }))),
       vendorBills: this.commercialService.getVendorBills().pipe(catchError(() => of({ data: [] }))),
       vendors: this.commercialService.getVendors().pipe(catchError(() => of({ data: [] }))),
@@ -574,7 +584,10 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       leaves: this.leaveService.getRequests().pipe(catchError(() => of([]))),
     }).subscribe({
       next: (results) => {
-        if (results.summary?.data) this.realSummary.set(results.summary.data);
+        const summaryPayload = results.summary?.data ?? results.summary;
+        if (summaryPayload && typeof summaryPayload === 'object' && 'revenue' in summaryPayload) {
+          this.realSummary.set(summaryPayload);
+        }
         if (results.bills?.data) this.realBills.set(results.bills.data);
         if (results.vendorBills?.data) this.realVendorBills.set(results.vendorBills.data);
         if (results.vendors?.data) this.realVendors.set(results.vendors.data);
@@ -654,22 +667,33 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     });
 
-    // Compute monthly real sales and purchase aggregates (Jan - Dec)
-    const monthlySales = new Array(12).fill(0);
-    bills.forEach((b) => {
-      const d = new Date(b.date || b.createdAt);
-      if (d.getFullYear() === 2026) {
-        monthlySales[d.getMonth()] += Number(b.totalAmount) || 0;
-      }
-    });
+    // Compute monthly real sales and purchase aggregates (Jan - Dec) from server-side full-DB series
+    const summary = this.realSummary();
+    let monthlySales: number[];
+    let monthlyPurchases: number[];
+    if (Array.isArray(summary?.monthlySeries?.sales) && summary.monthlySeries.sales.length === 12) {
+      monthlySales = summary.monthlySeries.sales;
+    } else {
+      monthlySales = new Array(12).fill(0);
+      bills.forEach((b) => {
+        const d = new Date(b.date || b.createdAt);
+        if (d.getFullYear() === 2026) {
+          monthlySales[d.getMonth()] += Number(b.totalAmount) || 0;
+        }
+      });
+    }
 
-    const monthlyPurchases = new Array(12).fill(0);
-    vBills.forEach((vb) => {
-      const d = new Date(vb.date || vb.createdAt);
-      if (d.getFullYear() === 2026) {
-        monthlyPurchases[d.getMonth()] += Number(vb.netAmount || vb.totalAmount) || 0;
-      }
-    });
+    if (Array.isArray(summary?.monthlySeries?.purchases) && summary.monthlySeries.purchases.length === 12) {
+      monthlyPurchases = summary.monthlySeries.purchases;
+    } else {
+      monthlyPurchases = new Array(12).fill(0);
+      vBills.forEach((vb) => {
+        const d = new Date(vb.date || vb.createdAt);
+        if (d.getFullYear() === 2026) {
+          monthlyPurchases[d.getMonth()] += Number(vb.netAmount || vb.totalAmount) || 0;
+        }
+      });
+    }
 
     // 2. Sales Overview (Monthly Line Chart with Real Aggregates)
     const salesCanvas = document.getElementById('chartSales') as HTMLCanvasElement;

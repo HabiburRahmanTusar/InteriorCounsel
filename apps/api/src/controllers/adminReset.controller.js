@@ -29,10 +29,14 @@ const apiResponse = require('../utils/apiResponse');
 const SNAPSHOT_MODELS = {
   shifts: Shift,
   users: User,
+  products: Product,
   customers: Customer,
   vendors: Vendor,
   bills: Bill,
   vendorBills: VendorBill,
+  pettyCash: PettyCash,
+  shareholderWallets: ShareholderWallet,
+  bankTransfers: BankTransfer,
   cashIns: CashIn,
   cashOuts: CashOut,
 };
@@ -54,6 +58,10 @@ const OBJECT_ID_FIELDS = new Set([
   'salaryRecordId',
   'reportsTo',
   'employeeType',
+  'custodianId',
+  'loggedBy',
+  'transferredBy',
+  'cashOutId',
 ]);
 
 const DATE_FIELDS = new Set([
