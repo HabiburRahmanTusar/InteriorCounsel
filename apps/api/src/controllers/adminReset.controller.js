@@ -39,6 +39,8 @@ const SNAPSHOT_MODELS = {
   bankTransfers: BankTransfer,
   cashIns: CashIn,
   cashOuts: CashOut,
+  attendances: Attendance,
+  monthlyProfitSummaries: MonthlyProfitSummary,
 };
 
 const OBJECT_ID_FIELDS = new Set([
@@ -66,6 +68,9 @@ const OBJECT_ID_FIELDS = new Set([
 
 const DATE_FIELDS = new Set([
   'date',
+  'attendanceDate',
+  'distributionDate',
+  'time',
   'joiningDate',
   'resignationDate',
   'chequeDate',

@@ -309,10 +309,59 @@
         </div>
       </div>
 
-      <!-- Split 2-Column: Grouped Expenses Table + Accounts Stack -->
+      <!-- Split 2-Column: Expenses Summary + Grouped Expenses Table + Accounts Stack -->
       <div class="grid g-12-2">
-        <!-- Grouped Expenses Table -->
-        <div class="ic-card">
+        <div class="space-y-4">
+          <!-- Compact 15-Row Expenses Summary (Previous Month vs This Month) -->
+          <div class="rounded-2xl overflow-hidden border border-[#e7a287] dark:border-amber-800/70 bg-[#f4b196] dark:bg-amber-950/50 shadow-xs">
+            <div class="py-3 px-4 text-center">
+              <h3 class="text-sm font-extrabold text-[#1b2333] dark:text-amber-100 tracking-wide">Expenses</h3>
+            </div>
+            <div class="px-3 pb-3 overflow-x-auto">
+              <table class="w-full text-xs border-collapse bg-[#fae2d7] dark:bg-slate-900/90 border border-[#e2a68f] dark:border-amber-900/60">
+                <thead>
+                  <tr class="bg-[#f4b196] dark:bg-amber-950/80 text-[#1b2333] dark:text-amber-100 font-bold border-b border-[#e2a68f] dark:border-amber-900/60">
+                    <th class="px-3 py-2 text-left border-r border-[#e2a68f]/70 dark:border-amber-900/50">Expenses</th>
+                    <th class="px-3 py-2 text-right border-r border-[#e2a68f]/70 dark:border-amber-900/50">
+                      {{ acc.filterMode === 'month' ? 'Previous Month' : (acc.prevMonthLabel === '—' ? 'Previous' : acc.prevMonthLabel) }}
+                    </th>
+                    <th class="px-3 py-2 text-right">
+                      {{ acc.filterMode === 'month' ? 'This Month' : acc.curPeriodLabel }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of acc.flatExpenses; track row.label) {
+                    <tr class="border-b border-[#e2a68f]/60 dark:border-amber-900/40 odd:bg-[#fae2d7] even:bg-[#f6d5c7] dark:odd:bg-slate-900 dark:even:bg-slate-800/70">
+                      <td class="px-3 py-1.5 text-[#334155] dark:text-slate-200 font-medium border-r border-[#e2a68f]/50 dark:border-amber-900/40">
+                        {{ row.label }}
+                      </td>
+                      <td class="px-3 py-1.5 text-right tabular-nums text-[#334155] dark:text-slate-200 border-r border-[#e2a68f]/50 dark:border-amber-900/40">
+                        {{ row.prev | number:'1.2-2' }} ৳
+                      </td>
+                      <td class="px-3 py-1.5 text-right tabular-nums text-[#334155] dark:text-slate-200">
+                        {{ row.cur | number:'1.2-2' }} ৳
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr class="bg-[#f4b196] dark:bg-amber-950/80 font-extrabold text-[#1b2333] dark:text-amber-100">
+                    <td class="px-3 py-2 border-r border-[#e2a68f]/70 dark:border-amber-900/50">Total</td>
+                    <td class="px-3 py-2 text-right tabular-nums border-r border-[#e2a68f]/70 dark:border-amber-900/50">
+                      {{ acc.flatExpensesPrevTotal | number:'1.2-2' }} ৳
+                    </td>
+                    <td class="px-3 py-2 text-right tabular-nums">
+                      {{ acc.flatExpensesCurTotal | number:'1.2-2' }} ৳
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Grouped Expenses Table -->
+          <div class="ic-card">
           <div class="ic-card-head">
             <h3>
               <svg class="w-4 h-4 text-[#e0394a]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -378,6 +427,7 @@
                 </tr>
               </tfoot>
             </table>
+          </div>
           </div>
         </div>
 

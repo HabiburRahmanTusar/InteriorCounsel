@@ -34,7 +34,7 @@ const LeaveBalance = require('../src/models/LeaveBalance');
 const FinancialRecord = require('../src/models/FinancialRecord');
 const MonthlyProfitSummary = require('../src/models/MonthlyProfitSummary');
 
-const DEFAULT_SQL = path.resolve(__dirname, '../../../data/account_2026-12-31.sql');
+const DEFAULT_SQL = path.resolve(__dirname, '../../../data/account_2027-01-02.sql');
 const SQL_FILE = process.argv[2] ? path.resolve(process.argv[2]) : DEFAULT_SQL;
 const END_MARKER = '\\.';
 const NULL_MARKER = '\\N';
@@ -58,6 +58,8 @@ const TARGET_TABLES = new Set([
   'petty_cash_line',
   'shareholder_wallet',
   'shareholder_line',
+  'hr_daily_attendance',
+  'monthly_profit_summary',
 ]);
 
 const CASH_IN_TYPE_MAP = {
@@ -174,6 +176,21 @@ function parseDhakaDate(dateStr) {
   }
   const parsed = new Date(dateStr);
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
+function dhakaFloatHourToDate(dateStr, floatHour) {
+  const clean = String(dateStr || '').trim().slice(0, 10);
+  const hours = Number(floatHour);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean) || Number.isNaN(hours) || hours < 0 || hours > 24) {
+    return null;
+  }
+  const totalMins = Math.round(hours * 60);
+  const h = Math.floor(totalMins / 60);
+  const m = totalMins % 60;
+  // Convert Asia/Dhaka (UTC+6) local HH:MM to UTC Date
+  const baseUtc = new Date(`${clean}T00:00:00.000Z`);
+  baseUtc.setUTCMinutes(baseUtc.getUTCMinutes() + h * 60 + m - 360);
+  return baseUtc;
 }
 
 function round2(n) {
@@ -1033,7 +1050,87 @@ async function run() {
   });
   const insertedCashOut = await insertInBatches(CashOut, cashOutDocs, `Cash Out (purchase matched VB: ${purchaseMatchedVb}, unmatched: ${purchaseUnmatchedVb})`);
 
-  // 15. Recompute & Persist Aggregated Totals via bulkWrite (never vendor.save()!)
+  // 15. Migrate Daily Attendance (hr_daily_attendance -> Attendance)
+  const attDedupMap = new Map();
+  for (const row of [...dump.hr_daily_attendance].sort((a, b) => Number(a.id) - Number(b.id))) {
+    const empUser = row.employee_id ? odooEmpIdToUser.get(row.employee_id) : null;
+    if (!empUser || !row.date) continue;
+    const dateKey = String(row.date).trim().slice(0, 10);
+    const dedupKey = `${empUser._id}|${dateKey}`;
+
+    const rawStatus = String(row.status || 'present').toLowerCase();
+    const status = rawStatus === 'absent' || rawStatus === 'leave' ? rawStatus : 'present';
+    const late = row.late === 't';
+
+    const ciFloat = row.check_in !== null && row.check_in !== '' ? Number(row.check_in) : NaN;
+    const coFloat = row.check_out !== null && row.check_out !== '' ? Number(row.check_out) : NaN;
+    const ciDate = !Number.isNaN(ciFloat) && ciFloat > 0 ? dhakaFloatHourToDate(dateKey, ciFloat) : null;
+    const coDate = !Number.isNaN(coFloat) && coFloat > 0 ? dhakaFloatHourToDate(dateKey, coFloat) : null;
+    const workingMinutes =
+      !Number.isNaN(ciFloat) && !Number.isNaN(coFloat) && coFloat > ciFloat
+        ? Math.round((coFloat - ciFloat) * 60)
+        : 0;
+
+    const doc = {
+      employeeId: empUser._id,
+      attendanceDate: parseDhakaDate(dateKey),
+      status,
+      late,
+      overview: (row.overview || '').trim(),
+      workingHoursDisplay: (row.working_hours_display || '00 H 00 Min').trim(),
+      checkInTime: (row.check_in_time || '').trim() || undefined,
+      checkInPeriod: row.check_in_period === 'PM' ? 'PM' : 'AM',
+      checkOutTime: (row.check_out_time || '').trim() || undefined,
+      checkOutPeriod: row.check_out_period === 'AM' ? 'AM' : 'PM',
+      workingMinutes,
+      note: (row.note || '').trim() || undefined,
+    };
+    if (ciDate) {
+      doc.checkIn = {
+        time: ciDate,
+        status: late ? 'Late' : 'On Time',
+        lateMinutes: 0,
+      };
+    }
+    if (coDate) {
+      doc.checkOut = {
+        time: coDate,
+        status: 'Normal',
+      };
+    }
+    attDedupMap.set(dedupKey, doc);
+  }
+  const attendanceDocs = [...attDedupMap.values()];
+  if (attendanceDocs.length) {
+    await insertInBatches(Attendance, attendanceDocs, 'Attendance Records');
+  }
+
+  // 16. Migrate Monthly Profit Summary (monthly_profit_summary -> MonthlyProfitSummary)
+  const mpsDedupMap = new Map();
+  for (const row of [...dump.monthly_profit_summary].sort((a, b) => {
+    const dCmp = String(a.date_from || a.date || '').localeCompare(String(b.date_from || b.date || ''));
+    return dCmp !== 0 ? dCmp : Number(a.id) - Number(b.id);
+  })) {
+    const month = String(row.date_from || row.date || '').trim().slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) continue;
+    mpsDedupMap.set(month, {
+      month,
+      fromMonth: month,
+      toMonth: month,
+      periodLabel: (row.month_name || month).trim(),
+      totalConfirmedSales: round2(row.total_sale),
+      profit: round2(row.profit),
+      operationalExpenses: round2(row.total_expense),
+      netProfit: round2(row.net_profit),
+      status: 'finalized',
+    });
+  }
+  const mpsDocs = [...mpsDedupMap.values()];
+  if (mpsDocs.length) {
+    await insertInBatches(MonthlyProfitSummary, mpsDocs, 'Monthly Profit Summaries');
+  }
+
+  // 17. Recompute & Persist Aggregated Totals via bulkWrite (never vendor.save()!)
   console.log('[MIGRATE] Recomputing aggregated totals...');
 
   // 15a. VendorBills
@@ -1228,6 +1325,8 @@ async function run() {
     trCount,
     pcAgg,
     shAgg,
+    attCount,
+    mpsCount,
   ] = await Promise.all([
     User.countDocuments(),
     Product.countDocuments(),
@@ -1241,6 +1340,8 @@ async function run() {
     BankTransfer.countDocuments(),
     PettyCash.aggregate([{ $group: { _id: null, count: { $sum: 1 }, balance: { $sum: '$balance' } } }]),
     ShareholderWallet.aggregate([{ $group: { _id: null, count: { $sum: 1 }, totalShare: { $sum: '$sharePercentage' }, withdrawn: { $sum: '$totalWithdrawn' } } }]),
+    Attendance.countDocuments(),
+    MonthlyProfitSummary.countDocuments(),
   ]);
 
   const ciTotal = round2(ciAgg[0]?.total || 0);
@@ -1275,9 +1376,11 @@ async function run() {
   console.log('CashOut:            ', JSON.stringify(coAgg[0]));
   console.log('Net Cash Liquidity: ', round2(ciTotal - coTotal), '(expected: 1319634)');
   console.log('Account Balances:   ', JSON.stringify(acctBal));
-  console.log('BankTransfers:      ', trCount, '(expected: 90)');
-  console.log('PettyCash:          ', JSON.stringify(pcAgg[0]), '(expected balance: 118100)');
-  console.log('Shareholders:       ', JSON.stringify(shAgg[0]), '(expected withdrawn: 990000)');
+  console.log('BankTransfers:      ', trCount, '(expected: 93)');
+  console.log('PettyCash:          ', JSON.stringify(pcAgg[0]), '(expected balance: -50900)');
+  console.log('Shareholders:       ', JSON.stringify(shAgg[0]), '(expected withdrawn: 1554000)');
+  console.log('Attendance:         ', attCount);
+  console.log('MonthlySummaries:   ', mpsCount);
   console.log('==========================================================\n');
 
   await mongoose.disconnect();

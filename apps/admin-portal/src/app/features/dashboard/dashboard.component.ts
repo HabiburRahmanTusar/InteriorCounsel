@@ -276,6 +276,27 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     });
 
+    // Flat 15-row Expenses Comparison Table (Previous vs Current Period)
+    const flatExpenses = [
+      { label: 'Purchase Payment', prev: expPrev(['purchase']), cur: expCur(['purchase']) },
+      { label: 'Transport Charge', prev: expPrev(['transport']), cur: expCur(['transport']) },
+      { label: 'Fitting Charge', prev: expPrev(['fitting_charge']), cur: expCur(['fitting_charge']) },
+      { label: 'Petti Box Charge', prev: expPrev(['petty_box']), cur: expCur(['petty_box']) },
+      { label: 'Sales Commission', prev: expPrev(['commission']), cur: expCur(['commission']) },
+      { label: 'Sales Return', prev: expPrev(['sales_return', 'return']), cur: expCur(['sales_return', 'return']) },
+      { label: 'Stock Purpose', prev: expPrev(['stock_purpose_payment']), cur: expCur(['stock_purpose_payment']) },
+      { label: 'Showroom Expense', prev: expPrev(['daily_necessity', 'showroom_expense']), cur: expCur(['daily_necessity', 'showroom_expense']) },
+      { label: 'Operating Expense', prev: expPrev(['operating_expense']), cur: expCur(['operating_expense']) },
+      { label: 'Other Expense', prev: expPrev(['others']), cur: expCur(['others']) },
+      { label: 'Entertainment', prev: expPrev(['entertainment', 'guest_hospitality', 'employee_entertainment']), cur: expCur(['entertainment', 'guest_hospitality', 'employee_entertainment']) },
+      { label: 'Conveyance', prev: expPrev(['conveyance']), cur: expCur(['conveyance']) },
+      { label: 'Electricity Bill', prev: expPrev(['electricity_bill']), cur: expCur(['electricity_bill']) },
+      { label: 'WASA Bill', prev: expPrev(['wasa_bill']), cur: expCur(['wasa_bill']) },
+      { label: 'VAT', prev: expPrev(['vat']), cur: expCur(['vat']) },
+    ];
+    const flatExpensesPrevTotal = flatExpenses.reduce((s, r) => s + r.prev, 0);
+    const flatExpensesCurTotal = flatExpenses.reduce((s, r) => s + r.cur, 0);
+
     const salesPeriod = [
       { period: 'This Month', amount: Number(sbp?.thisMonth ?? sales) },
       { period: 'Previous Month', amount: Number(sbp?.prevMonth ?? prevSales) },
@@ -330,6 +351,9 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       totalBalance,
       bankAccounts,
       expGroups,
+      flatExpenses,
+      flatExpensesPrevTotal,
+      flatExpensesCurTotal,
       salesPeriod,
       profitPeriod,
       recentSales,
